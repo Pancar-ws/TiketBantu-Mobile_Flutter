@@ -1,0 +1,73 @@
+# ==============================================================================
+# TiketBantu Mobile (Flutter) — .gitignore
+# ==============================================================================
+
+# OS & Miscellaneous
+.DS_Store
+Thumbs.db
+desktop.ini
+*.class
+*.log
+*.pyc
+*.swp
+*~
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# Environment & Secrets (jangan pernah push kredensial/env ke GitHub)
+.env
+.env.*
+!.env.example
+
+# IDE & Editors
+*.iml
+*.ipr
+*.iws
+.idea/
+.vscode/
+
+# Flutter / Dart / Pub
+**/doc/api/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+/build/
+**/build/
+/coverage/
+.widget_preview/
+
+# Symbolication & Obfuscation
+app.*.symbols
+app.*.map.json
+
+# Android / Gradle / Signing Keys
+android/.gradle/
+android/local.properties
+android/captures/
+android/key.properties
+*.jks
+*.keystore
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# iOS / macOS / Windows Ephemeral
+**/ios/Flutter/.last_build_id
+**/ios/Flutter/ephemeral/
+**/ios/Pods/
+**/macos/Flutter/ephemeral/
+**/windows/flutter/ephemeral/
+
+# Local SQLite / Test Database Artifacts
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
