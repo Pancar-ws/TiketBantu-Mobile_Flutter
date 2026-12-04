@@ -26,9 +26,9 @@ Aplikasi dibangun menggunakan **Flutter (Material Design 3 Adaptive)** dengan ar
 
 | No | Materi Teknis Wajib | Penerapan Konkret pada TiketBantu Flutter | Penanggung Jawab Utama |
 |---|---|---|---|
-| **1** | **Widget & Adaptive Layout** | Penggunaan `Column`, `Row`, `Stack`, `Expanded`, `LayoutBuilder`, dan responsivitas breakpoints (`<600px` 1 kolom, `600-839px` 2 kolom, `>=840px` dashboard 2 kolom). | **Anggota 2** & **Anggota 4** |
-| **2** | **Material Design 3 (M3)** | Penerapan `ThemeData(useMaterial3: true)`, `ColorScheme`, `TextTheme`, komponen M3 (`FilledButton`, `OutlinedTextField`, `Card`, `FilterChip`), serta `StatusBadge` (`✓ Selesai`). | **Anggota 2** |
-| **3** | **State Management & UDF** | Pola *Unidirectional Data Flow* (UDF) menggunakan **Riverpod** (`Notifier` / `AsyncNotifier`), pemisahan state UI dan logika bisnis, serta *reactive stream* dari Drift. | **Satria** & **Anggota 4** |
+| **1** | **Widget & Adaptive Layout** | Penggunaan `Column`, `Row`, `Stack`, `Expanded`, `LayoutBuilder`, dan responsivitas breakpoints (`<600px` 1 kolom, `600-839px` 2 kolom, `>=840px` dashboard 2 kolom). | **Alzeena** & **Syafa** |
+| **2** | **Material Design 3 (M3)** | Penerapan `ThemeData(useMaterial3: true)`, `ColorScheme`, `TextTheme`, komponen M3 (`FilledButton`, `OutlinedTextField`, `Card`, `FilterChip`), serta `StatusBadge` (`✓ Selesai`). | **Alzeena** |
+| **3** | **State Management & UDF** | Pola *Unidirectional Data Flow* (UDF) menggunakan **Riverpod** (`Notifier` / `AsyncNotifier`), pemisahan state UI dan logika bisnis, serta *reactive stream* dari Drift. | **Satria** & **Syafa** |
 | **4** | **Lazy Lists & Pagination** | Penggunaan `ListView.builder` dengan `ValueKey`, *infinite scroll* berbasis `ScrollController`, `RefreshIndicator` (pull-to-refresh), dan blok tiket selesai di posisi terbawah. | **Satria** |
 | **5** | **Clean Architecture (MVVM)** | Struktur modular (`core`, `data`, `features`), `AppDatabase` (Drift), `Repository` abstraction, `UiState` / `AsyncValue`, serta Dependency Injection via Riverpod Providers. | **Pancar** *(Lead Architect)* |
 | **6** | **GoRouter & Role Guard** | Navigasi multi-screen (9 rute: Login, Register, Feed, Detail, Buat Aduan, Aduan Saya, Profil, Monitoring, User Management) dengan `GoRouter`, parameter `ticketId`, dan proteksi rute per role. | **Pancar** *(Lead Architect)* |
@@ -42,9 +42,9 @@ Setiap anggota memegang **6 deliverable utama** dengan bobot teknis yang setara 
 | No | Nama / Role | Fokus Utama | Bobot & Area Tanggung Jawab |
 |---|---|---|---|
 | **1** | **Pancar**<br>(*Lead Architect & Core Infra*) | Fondasi Proyek, Drift DB, GoRouter & QA | Setup struktur Flutter & `pubspec.yaml`, Skema Drift 5 tabel + Seeder, State Engine & DI Providers, GoRouter + Role Guard, Unit Test DB/Repo, & Build APK/AAB. |
-| **2** | **Anggota 2**<br>(*UI/UX & Flutter Widget Specialist*) | Design System M3, Komponen & Adaptive Layout | Theme Tokens M3 (`ColorScheme`, `TextTheme`), Navigasi UI (`AppTopBar`, `BottomNavBar` per role), `TicketCard` & `MostLikedButton`, Adaptive Layout 2 kolom, Komponen Profil & Dialog (`QuickShortcutsCard`, `UserStatsCard`, `GuideDialog`), & UI/Accessibility QA. |
+| **2** | **Alzeena**<br>(*UI/UX & Flutter Widget Specialist*) | Design System M3, Komponen & Adaptive Layout | Theme Tokens M3 (`ColorScheme`, `TextTheme`), Navigasi UI (`AppTopBar`, `BottomNavBar` per role), `TicketCard` & `MostLikedButton`, Adaptive Layout 2 kolom, Komponen Profil & Dialog (`QuickShortcutsCard`, `UserStatsCard`, `GuideDialog`), & UI/Accessibility QA. |
 | **3** | **Satria**<br>(*Feature Engineer — Feed, Detail & Polling*) | Feed Publik, Filter, Detail Tiket & Polling | Domain Models & Repository Interfaces, `FeedScreen` (`ListView.builder` + Infinite Scroll), Sorting *Most Liked* + Blok `Selesai` di bawah, Search & Dynamic Filter Chips, `TicketDetailScreen` + Toggle Dukungan, serta Thread Komentar (Polling 5 detik) & Update Status Agen. |
-| **4** | **Anggota 4**<br>(*Feature Engineer — Auth, Form, Profile & Admin*) | Auth, Form Aduan + Foto, Profil & Monitoring | `SessionManager` (`SharedPreferences`), `LoginScreen` & `RegisterScreen` (3 role), `CreateTicketScreen` & `EditTicketScreen`, `image_picker` (1 foto ≤5MB ke lokal), `ProfileScreen` + `MyTicketsScreen` + Claim Tugas Agen, serta `MonitoringScreen` & `UserManagementScreen` (Admin). |
+| **4** | **Syafa**<br>(*Feature Engineer — Auth, Form, Profile & Admin*) | Auth, Form Aduan + Foto, Profil & Monitoring | `SessionManager` (`SharedPreferences`), `LoginScreen` & `RegisterScreen` (3 role), `CreateTicketScreen` & `EditTicketScreen`, `image_picker` (1 foto ≤5MB ke lokal), `ProfileScreen` + `MyTicketsScreen` + Claim Tugas Agen, serta `MonitoringScreen` & `UserManagementScreen` (Admin). |
 
 ---
 
@@ -56,24 +56,24 @@ gantt
     dateFormat  YYYY-MM-DD
     section Minggu 1: Fondasi & Setup
     Setup Flutter, Drift DB & Seeder (Pancar)       :a1, 2026-10-05, 7d
-    Design System M3 & ThemeData (Anggota 2)        :a2, 2026-10-05, 7d
+    Design System M3 & ThemeData (Alzeena)        :a2, 2026-10-05, 7d
     Domain Models & Repo Interfaces (Satria)        :a3, 2026-10-07, 5d
-    SessionManager & Auth Logic (Anggota 4)         :a4, 2026-10-07, 5d
+    SessionManager & Auth Logic (Syafa)         :a4, 2026-10-07, 5d
     section Minggu 2: Core Widgets & Screens
     GoRouter, Role Guard & DI (Pancar)              :b1, 2026-10-12, 7d
-    Core Components & AppNavBars (Anggota 2)        :b2, 2026-10-12, 7d
+    Core Components & AppNavBars (Alzeena)        :b2, 2026-10-12, 7d
     FeedScreen, Infinite Scroll & Sort (Satria)     :b3, 2026-10-14, 5d
-    Login, Register & CreateTicket (Anggota 4)      :b4, 2026-10-14, 5d
+    Login, Register & CreateTicket (Syafa)      :b4, 2026-10-14, 5d
     section Minggu 3: Integrasi Fitur & Interaksi
     Repo Implementation & Error State (Pancar)      :c1, 2026-10-19, 7d
-    Adaptive 2-Col, Cards & Dialogs (Anggota 2)     :c2, 2026-10-19, 7d
+    Adaptive 2-Col, Cards & Dialogs (Alzeena)     :c2, 2026-10-19, 7d
     DetailScreen, Like & Polling 5s (Satria)        :c3, 2026-10-19, 7d
-    Image Picker, Profile & Monitoring (Anggota 4)  :c4, 2026-10-19, 7d
+    Image Picker, Profile & Monitoring (Syafa)  :c4, 2026-10-19, 7d
     section Minggu 4: Polishing, Testing & QA
     Code Review, Unit Test & Build (Pancar)         :d1, 2026-10-26, 7d
-    UI Sanity Check & Accessibility (Anggota 2)     :d2, 2026-10-26, 7d
+    UI Sanity Check & Accessibility (Alzeena)     :d2, 2026-10-26, 7d
     Bug Fixing & Feed Performance (Satria)          :d3, 2026-10-26, 7d
-    Admin Stats QA, Claim Flow & Demo (Anggota 4)   :d4, 2026-10-26, 7d
+    Admin Stats QA, Claim Flow & Demo (Syafa)   :d4, 2026-10-26, 7d
 ```
 
 ---
@@ -101,7 +101,7 @@ flowchart LR
 
 ---
 
-### 2. Anggota 2: Anggota 2 (*UI/UX Designer & Flutter Widget Specialist*)
+### 2. Alzeena: Alzeena (*UI/UX Designer & Flutter Widget Specialist*)
 
 | No | Fokus Kerja | Rincian Tugas | Deliverable & Output | Target Waktu |
 |---|---|---|---|---|
@@ -145,7 +145,7 @@ flowchart LR
 
 ---
 
-### 4. Anggota 4: Anggota 4 (*Feature Engineer — Auth, Form, Profile & Admin*)
+### 4. Syafa: Syafa (*Feature Engineer — Auth, Form, Profile & Admin*)
 
 | No | Fokus Kerja | Rincian Tugas | Deliverable & Output | Target Waktu |
 |---|---|---|---|---|
