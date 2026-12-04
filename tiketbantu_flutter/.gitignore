@@ -71,3 +71,6 @@ android/key.properties
 *.db-journal
 *.sqlite
 *.sqlite3
+
+# Local PRD / Personal Docs
+docs/PRD TiketBantu Flutter - Satria (Feed, Detail & Polling).md

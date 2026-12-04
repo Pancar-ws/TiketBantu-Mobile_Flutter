@@ -1,30 +1,96 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:tiketbantu_flutter/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tiketbantu_flutter/core/theme/app_theme.dart';
+import 'package:tiketbantu_flutter/data/local/app_database.dart';
+import 'package:tiketbantu_flutter/data/local/seeder.dart';
+import 'package:tiketbantu_flutter/features/ticket_detail/comment_notifier.dart';
+import 'package:tiketbantu_flutter/features/ticket_detail/ticket_detail_screen.dart';
+import 'package:tiketbantu_flutter/providers.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets(
+      'Pelapor does not see Agent status control, and completed ticket locks comments',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'session_user_id': 2,
+      'session_role': 'PELAPOR',
+      'session_is_logged_in': true,
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final db = AppDatabase(NativeDatabase.memory());
+    await DatabaseSeeder.seedIfEmpty(db);
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    // Ticket 4 is seeded with status SELESAI
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          appDatabaseProvider.overrideWithValue(db),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: const TicketDetailScreen(ticketId: 4),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    expect(find.text('Tindakan Agen'), findsNothing);
+    expect(
+      find.text('Aduan sudah selesai, komentar ditutup.'),
+      findsOneWidget,
+    );
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.runAsync(() => db.close());
+  });
+
+  testWidgets(
+      'Agen sees status dropdown on DIPROSES ticket and polling timer stops on dispose',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'session_user_id': 4,
+      'session_role': 'AGEN',
+      'session_is_logged_in': true,
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final db = AppDatabase(NativeDatabase.memory());
+    await DatabaseSeeder.seedIfEmpty(db);
+
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        appDatabaseProvider.overrideWithValue(db),
+      ],
+    );
+
+    // Ticket 2 is seeded with status DIPROSES
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: const TicketDetailScreen(ticketId: 2),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tindakan Agen'), findsOneWidget);
+    expect(find.text('Ubah Status Penanganan'), findsOneWidget);
+
+    final commentNotifier = container.read(commentProvider(2).notifier);
+    expect(commentNotifier.hasActivePollingTimer, isTrue);
+
+    // Unmount screen and dispose container -> timer must cancel cleanly
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(commentNotifier.hasActivePollingTimer, isFalse);
+    await tester.runAsync(() => db.close());
   });
 }
