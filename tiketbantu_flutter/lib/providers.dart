@@ -18,21 +18,25 @@ class SessionState {
     required this.userId,
     required this.role,
     required this.userName,
+    required this.isLoggedIn,
   });
 
   final int userId;
   final Role role;
   final String userName;
+  final bool isLoggedIn;
 
   SessionState copyWith({
     int? userId,
     Role? role,
     String? userName,
+    bool? isLoggedIn,
   }) {
     return SessionState(
       userId: userId ?? this.userId,
       role: role ?? this.role,
       userName: userName ?? this.userName,
+      isLoggedIn: isLoggedIn ?? this.isLoggedIn,
     );
   }
 }
@@ -71,6 +75,7 @@ class SessionNotifier extends Notifier<SessionState> {
       userId: session.userId,
       role: session.role,
       userName: _defaultNameForRole(session.role),
+      isLoggedIn: session.isLoggedIn,
     );
   }
 
@@ -81,7 +86,14 @@ class SessionNotifier extends Notifier<SessionState> {
       userId: user.id,
       role: user.role,
       userName: user.name,
+      isLoggedIn: true,
     );
+  }
+
+  Future<void> logout() async {
+    final session = ref.read(sessionManagerProvider);
+    await session.clearSession();
+    state = state.copyWith(isLoggedIn: false);
   }
 
   String _defaultNameForRole(Role role) {
