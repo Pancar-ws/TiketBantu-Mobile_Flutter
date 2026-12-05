@@ -8,6 +8,7 @@ import 'data/repositories/comment_repository_impl.dart';
 import 'data/repositories/ticket_repository_impl.dart';
 import 'data/repositories/user_repository_impl.dart';
 import 'domain/models/category.dart';
+import 'domain/models/monitoring_stats.dart';
 import 'domain/models/user.dart' as domain;
 import 'domain/repositories/comment_repository.dart';
 import 'domain/repositories/ticket_repository.dart';
@@ -118,4 +119,13 @@ final categoriesProvider = FutureProvider<List<Category>>((ref) {
 
 final allUsersProvider = FutureProvider<List<domain.User>>((ref) {
   return ref.watch(userRepositoryProvider).getAllUsers();
+});
+
+final userTicketStatsProvider =
+    FutureProvider.family<UserTicketStats, int>((ref, userId) {
+  return ref.watch(ticketRepositoryProvider).getUserTicketStats(userId);
+});
+
+final monitoringStatsProvider = FutureProvider<MonitoringStats>((ref) {
+  return ref.watch(ticketRepositoryProvider).getMonitoringStats();
 });

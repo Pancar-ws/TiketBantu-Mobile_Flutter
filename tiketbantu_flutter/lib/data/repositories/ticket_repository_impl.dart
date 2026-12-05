@@ -4,6 +4,7 @@ import '../../core/constants/role.dart';
 import '../../core/constants/ticket_status.dart';
 import '../../domain/models/category.dart';
 import '../../domain/models/feed_query.dart';
+import '../../domain/models/monitoring_stats.dart';
 import '../../domain/models/status_history.dart';
 import '../../domain/models/ticket.dart';
 import '../../domain/repositories/ticket_repository.dart';
@@ -369,6 +370,217 @@ class TicketRepositoryImpl implements TicketRepository {
           ),
         )
         .toList();
+  }
+
+  @override
+  Future<int> createTicket({
+    required String title,
+    required String description,
+    required int categoryId,
+    required String locationBuilding,
+    required String locationFloor,
+    required String locationRoom,
+    required int reporterId,
+    String? imageUrl,
+  }) async {
+    final trimmedTitle = title.trim();
+    final trimmedDesc = description.trim();
+    final building = locationBuilding.trim();
+    final floor = locationFloor.trim();
+    final room = locationRoom.trim();
+
+    if (trimmedTitle.isEmpty ||
+        trimmedDesc.isEmpty ||
+        building.isEmpty ||
+        floor.isEmpty ||
+        room.isEmpty) {
+      throw ArgumentError('Seluruh field aduan wajib diisi.');
+    }
+
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    return _db.transaction(() async {
+      final ticketId = await _db.into(_db.tickets).insert(
+            db.TicketsCompanion.insert(
+              title: trimmedTitle,
+              description: trimmedDesc,
+              categoryId: categoryId,
+              locationBuilding: building,
+              locationFloor: floor,
+              locationRoom: room,
+              status: TicketStatus.baru.dbValue,
+              imageUrl: Value(imageUrl),
+              reporterId: reporterId,
+              createdAt: nowMs,
+              updatedAt: nowMs,
+            ),
+          );
+
+      await _db.into(_db.ticketStatusHistories).insert(
+            db.TicketStatusHistoriesCompanion.insert(
+              ticketId: ticketId,
+              status: TicketStatus.baru.dbValue,
+              changedById: Value(reporterId),
+              changedAt: nowMs,
+            ),
+          );
+
+      return ticketId;
+    });
+  }
+
+  @override
+  Future<void> updateTicket({
+    required int ticketId,
+    required int editorId,
+    required String title,
+    required String description,
+    required int categoryId,
+    required String locationBuilding,
+    required String locationFloor,
+    required String locationRoom,
+    String? imageUrl,
+  }) async {
+    final existing = await (_db.select(_db.tickets)
+          ..where((t) => t.id.equals(ticketId) & t.deletedAt.isNull()))
+        .getSingleOrNull();
+    if (existing == null) {
+      throw StateError('Aduan tidak ditemukan.');
+    }
+    if (TicketStatus.fromDb(existing.status) != TicketStatus.baru) {
+      throw StateError('Hanya aduan berstatus Baru yang dapat diubah.');
+    }
+
+    final editor = await (_db.select(_db.users)
+          ..where((u) => u.id.equals(editorId)))
+        .getSingleOrNull();
+    final isAdmin = editor != null && Role.fromDb(editor.role) == Role.admin;
+    if (existing.reporterId != editorId && !isAdmin) {
+      throw StateError('Anda tidak memiliki izin mengubah aduan ini.');
+    }
+
+    await (_db.update(_db.tickets)..where((t) => t.id.equals(ticketId))).write(
+      db.TicketsCompanion(
+        title: Value(title.trim()),
+        description: Value(description.trim()),
+        categoryId: Value(categoryId),
+        locationBuilding: Value(locationBuilding.trim()),
+        locationFloor: Value(locationFloor.trim()),
+        locationRoom: Value(locationRoom.trim()),
+        imageUrl: Value(imageUrl),
+        updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
+      ),
+    );
+  }
+
+  @override
+  Future<void> softDeleteTicket({required int ticketId}) async {
+    final updated = await (_db.update(_db.tickets)
+          ..where((t) => t.id.equals(ticketId) & t.deletedAt.isNull()))
+        .write(
+      db.TicketsCompanion(
+        deletedAt: Value(DateTime.now().millisecondsSinceEpoch),
+      ),
+    );
+    if (updated == 0) {
+      throw StateError('Aduan tidak ditemukan atau sudah dihapus.');
+    }
+  }
+
+  @override
+  Future<int> createCategory(String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('Nama kategori wajib diisi.');
+    }
+    return _db.into(_db.categories).insert(
+          db.CategoriesCompanion.insert(name: trimmed),
+        );
+  }
+
+  @override
+  Future<void> softDeleteCategory(int categoryId) async {
+    final updated = await (_db.update(_db.categories)
+          ..where((c) => c.id.equals(categoryId) & c.deletedAt.isNull()))
+        .write(
+      db.CategoriesCompanion(
+        deletedAt: Value(DateTime.now().millisecondsSinceEpoch),
+      ),
+    );
+    if (updated == 0) {
+      throw StateError('Kategori tidak ditemukan.');
+    }
+  }
+
+  @override
+  Future<UserTicketStats> getUserTicketStats(int userId) async {
+    final row = await _db.customSelect(
+      '''
+      SELECT
+        (SELECT COUNT(*) FROM tickets WHERE reporter_id = ? AND deleted_at IS NULL) AS submitted_count,
+        (SELECT COUNT(*) FROM ticket_supports ts INNER JOIN tickets t ON t.id = ts.ticket_id WHERE ts.user_id = ? AND t.deleted_at IS NULL) AS supported_count,
+        (SELECT COUNT(*) FROM tickets WHERE reporter_id = ? AND status = 'SELESAI' AND deleted_at IS NULL) AS completed_count
+      ''',
+      variables: [
+        Variable.withInt(userId),
+        Variable.withInt(userId),
+        Variable.withInt(userId),
+      ],
+      readsFrom: {_db.tickets, _db.ticketSupports},
+    ).getSingle();
+
+    return UserTicketStats(
+      submittedCount: row.read<int>('submitted_count'),
+      supportedCount: row.read<int>('supported_count'),
+      completedCount: row.read<int>('completed_count'),
+    );
+  }
+
+  @override
+  Future<MonitoringStats> getMonitoringStats() async {
+    final summary = await _db.customSelect(
+      '''
+      SELECT
+        COUNT(*) AS total_tickets,
+        SUM(CASE WHEN status = 'BARU' THEN 1 ELSE 0 END) AS baru_count,
+        SUM(CASE WHEN status = 'DIPROSES' THEN 1 ELSE 0 END) AS diproses_count,
+        SUM(CASE WHEN status = 'SELESAI' THEN 1 ELSE 0 END) AS selesai_count,
+        SUM(CASE WHEN status = 'DITUTUP' THEN 1 ELSE 0 END) AS ditutup_count,
+        (SELECT COUNT(*) FROM ticket_supports ts INNER JOIN tickets t2 ON t2.id = ts.ticket_id WHERE t2.deleted_at IS NULL) AS total_supports
+      FROM tickets
+      WHERE deleted_at IS NULL
+      ''',
+      readsFrom: {_db.tickets, _db.ticketSupports},
+    ).getSingle();
+
+    final catRows = await _db.customSelect(
+      '''
+      SELECT c.id AS category_id, c.name AS category_name, COUNT(t.id) AS ticket_count
+      FROM categories c
+      LEFT JOIN tickets t ON t.category_id = c.id AND t.deleted_at IS NULL
+      WHERE c.deleted_at IS NULL
+      GROUP BY c.id, c.name
+      ORDER BY ticket_count DESC, c.name ASC
+      ''',
+      readsFrom: {_db.categories, _db.tickets},
+    ).get();
+
+    return MonitoringStats(
+      totalTickets: summary.read<int>('total_tickets'),
+      baruCount: summary.readNullable<int>('baru_count') ?? 0,
+      diprosesCount: summary.readNullable<int>('diproses_count') ?? 0,
+      selesaiCount: summary.readNullable<int>('selesai_count') ?? 0,
+      ditutupCount: summary.readNullable<int>('ditutup_count') ?? 0,
+      totalSupports: summary.read<int>('total_supports'),
+      byCategory: catRows
+          .map(
+            (r) => CategoryTicketCount(
+              categoryId: r.read<int>('category_id'),
+              categoryName: r.read<String>('category_name'),
+              count: r.read<int>('ticket_count'),
+            ),
+          )
+          .toList(),
+    );
   }
 
   Ticket _mapRowToTicket(
