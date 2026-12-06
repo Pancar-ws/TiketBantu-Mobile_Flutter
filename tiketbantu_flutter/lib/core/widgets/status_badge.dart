@@ -5,6 +5,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_shapes.dart';
 import '../theme/app_spacing.dart';
 
+/// Pastel Campus Glass status pill with accessible icon + text label.
 class StatusBadge extends StatelessWidget {
   const StatusBadge({
     super.key,
@@ -17,25 +18,25 @@ class StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final (Color bg, Color fg, IconData icon, String text) = switch (status) {
       TicketStatus.baru => (
-          AppColors.statusBaru.withValues(alpha: 0.12),
+          AppColors.statusBaruBg,
           AppColors.statusBaru,
-          Icons.new_releases_outlined,
+          Icons.fiber_new_rounded,
           'Baru',
         ),
       TicketStatus.diproses => (
-          AppColors.statusDiproses.withValues(alpha: 0.14),
-          const Color(0xFFB45309),
+          AppColors.statusDiprosesBg,
+          AppColors.statusDiproses,
           Icons.sync_rounded,
           'Diproses',
         ),
       TicketStatus.selesai => (
-          AppColors.statusSelesai.withValues(alpha: 0.14),
-          const Color(0xFF047857),
+          AppColors.statusSelesaiBg,
+          AppColors.statusSelesai,
           Icons.check_circle_rounded,
           '✓ Selesai',
         ),
       TicketStatus.ditutup => (
-          AppColors.statusDitutup.withValues(alpha: 0.14),
+          AppColors.statusDitutupBg,
           AppColors.statusDitutup,
           Icons.lock_outline_rounded,
           'Ditutup',
@@ -46,8 +47,8 @@ class StatusBadge extends StatelessWidget {
       label: 'Status aduan: ${status.label}',
       child: Container(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xs,
+          horizontal: AppSpacing.md,
+          vertical: 5,
         ),
         decoration: BoxDecoration(
           color: bg,
@@ -56,13 +57,13 @@ class StatusBadge extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 14, color: fg),
+            Icon(icon, size: 13, color: fg),
             const SizedBox(width: AppSpacing.xs),
             Text(
               text,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: fg,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                   ),
             ),
           ],
