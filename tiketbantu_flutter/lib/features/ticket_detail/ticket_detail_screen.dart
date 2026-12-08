@@ -8,7 +8,11 @@ import '../../core/constants/ticket_status.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/date_formatter.dart';
+import '../../core/widgets/app_background.dart';
+import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_top_bar.dart';
 import '../../core/widgets/initials_avatar.dart';
 import '../../core/widgets/most_liked_button.dart';
 import '../../core/widgets/state_views.dart';
@@ -33,6 +37,8 @@ class TicketDetailScreen extends ConsumerStatefulWidget {
 
 class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
   final _scrollController = ScrollController();
+
+  String get _ticketCode => '#TKT-${widget.ticketId.toString().padLeft(4, '0')}';
 
   @override
   void dispose() {
@@ -86,11 +92,14 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
   @override
   Widget build(BuildContext context) {
     if (widget.ticketId <= 0) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Detail Aduan')),
-        body: const EmptyState(
-          message: 'Aduan tidak ditemukan',
-          icon: Icons.search_off_rounded,
+      return const Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppTopBar(title: 'Detail Aduan'),
+        body: AppBackground(
+          child: EmptyState(
+            message: 'Aduan tidak ditemukan',
+            icon: Icons.search_off_rounded,
+          ),
         ),
       );
     }
@@ -99,98 +108,111 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
     final session = ref.watch(sessionProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Detail Aduan #${widget.ticketId}'),
+      backgroundColor: AppColors.background,
+      appBar: AppTopBar(
+        title: 'Detail Aduan',
+        subtitle: _ticketCode,
       ),
-      body: detailAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => ErrorState(
-          message: 'Gagal memuat detail aduan.',
-          onRetry: () => ref.invalidate(detailProvider(widget.ticketId)),
-        ),
-        data: (detailState) {
-          final ticket = detailState.ticket;
-          if (ticket == null) {
-            return const EmptyState(
-              message: 'Aduan tidak ditemukan',
-              icon: Icons.search_off_rounded,
-            );
-          }
+      body: AppBackground(
+        child: detailAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) => ErrorState(
+            message: 'Gagal memuat detail aduan.',
+            onRetry: () => ref.invalidate(detailProvider(widget.ticketId)),
+          ),
+          data: (detailState) {
+            final ticket = detailState.ticket;
+            if (ticket == null) {
+              return const EmptyState(
+                message: 'Aduan tidak ditemukan',
+                icon: Icons.search_off_rounded,
+              );
+            }
 
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              final isWide = constraints.maxWidth >= 840;
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final isWide = constraints.maxWidth >= 840;
 
-              if (isWide) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      flex: 6,
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        child: _TicketDetailContent(
-                          ticket: ticket,
-                          sessionUserId: session.userId,
-                          sessionRole: session.role,
-                          isTogglingSupport: detailState.isTogglingSupport,
-                          isUpdatingStatus: detailState.isUpdatingStatus,
-                          onToggleSupport: _handleToggleSupport,
-                          onClaimTicket: _handleClaimTicket,
-                          onUpdateStatus: _handleUpdateStatus,
+                if (isWide) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 6,
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          child: _TicketDetailContent(
+                            ticket: ticket,
+                            ticketCode: _ticketCode,
+                            sessionUserId: session.userId,
+                            sessionRole: session.role,
+                            isTogglingSupport: detailState.isTogglingSupport,
+                            isUpdatingStatus: detailState.isUpdatingStatus,
+                            onToggleSupport: _handleToggleSupport,
+                            onClaimTicket: _handleClaimTicket,
+                            onUpdateStatus: _handleUpdateStatus,
+                          ),
                         ),
                       ),
-                    ),
-                    const VerticalDivider(
-                      width: 1,
-                      color: AppColors.outlineVariant,
-                    ),
-                    Expanded(
-                      flex: 4,
-                      child: SingleChildScrollView(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.all(AppSpacing.lg),
+                      const VerticalDivider(
+                        width: 1,
+                        color: AppColors.hairline,
+                      ),
+                      Expanded(
+                        flex: 4,
+                        child: SingleChildScrollView(
+                          controller: _scrollController,
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          child: GlassCard(
+                            child: CommentSection(
+                              ticketId: ticket.id,
+                              isTicketClosed: ticket.status.isCompleted,
+                              scrollController: _scrollController,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }
+
+                return SingleChildScrollView(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.base,
+                    AppSpacing.sm,
+                    AppSpacing.base,
+                    AppSpacing.xxl,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _TicketDetailContent(
+                        ticket: ticket,
+                        ticketCode: _ticketCode,
+                        sessionUserId: session.userId,
+                        sessionRole: session.role,
+                        isTogglingSupport: detailState.isTogglingSupport,
+                        isUpdatingStatus: detailState.isUpdatingStatus,
+                        onToggleSupport: _handleToggleSupport,
+                        onClaimTicket: _handleClaimTicket,
+                        onUpdateStatus: _handleUpdateStatus,
+                      ),
+                      const SizedBox(height: AppSpacing.base),
+                      GlassCard(
                         child: CommentSection(
                           ticketId: ticket.id,
                           isTicketClosed: ticket.status.isCompleted,
                           scrollController: _scrollController,
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 );
-              }
-
-              return SingleChildScrollView(
-                controller: _scrollController,
-                padding: const EdgeInsets.all(AppSpacing.base),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _TicketDetailContent(
-                      ticket: ticket,
-                      sessionUserId: session.userId,
-                      sessionRole: session.role,
-                      isTogglingSupport: detailState.isTogglingSupport,
-                      isUpdatingStatus: detailState.isUpdatingStatus,
-                      onToggleSupport: _handleToggleSupport,
-                      onClaimTicket: _handleClaimTicket,
-                      onUpdateStatus: _handleUpdateStatus,
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
-                    const Divider(height: 1, color: AppColors.outlineVariant),
-                    const SizedBox(height: AppSpacing.lg),
-                    CommentSection(
-                      ticketId: ticket.id,
-                      isTicketClosed: ticket.status.isCompleted,
-                      scrollController: _scrollController,
-                    ),
-                  ],
-                ),
-              );
-            },
-          );
-        },
+              },
+            );
+          },
+        ),
       ),
     );
   }
@@ -199,6 +221,7 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
 class _TicketDetailContent extends StatelessWidget {
   const _TicketDetailContent({
     required this.ticket,
+    required this.ticketCode,
     required this.sessionUserId,
     required this.sessionRole,
     required this.isTogglingSupport,
@@ -209,6 +232,7 @@ class _TicketDetailContent extends StatelessWidget {
   });
 
   final Ticket ticket;
+  final String ticketCode;
   final int sessionUserId;
   final Role sessionRole;
   final bool isTogglingSupport;
@@ -227,138 +251,270 @@ class _TicketDetailContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Reporter & Status
-        Row(
-          children: [
-            InitialsAvatar(name: ticket.reporterName, radius: 20),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        // Main Ticket Info GlassCard
+        GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Ticket Code + Relative Time + Status Pill
+              Row(
                 children: [
-                  Text(
-                    ticket.reporterName,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
+                  Text(ticketCode, style: AppTypography.ticketCode),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      DateFormatter.relativeTime(ticket.createdAt),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.inkMuted,
+                      ),
                     ),
                   ),
-                  Text(
-                    'Dilaporkan ${DateFormatter.formatDateTime(ticket.createdAt)}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.onSurfaceVariant,
-                    ),
+                  const SizedBox(width: AppSpacing.sm),
+                  StatusBadge(status: ticket.status),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // Title
+              Text(
+                ticket.title,
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.onSurface,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // Category & Location Pills
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  CategoryBadge(categoryName: ticket.categoryName),
+                  TagChip(
+                    label: ticket.formattedLocation,
+                    icon: Icons.location_on_outlined,
+                    backgroundColor: AppColors.secondaryContainer,
+                    foregroundColor: AppColors.onSecondaryContainer,
                   ),
                 ],
               ),
-            ),
-            StatusBadge(status: ticket.status),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.base),
+              const SizedBox(height: AppSpacing.base),
 
-        // Title
-        Text(
-          ticket.title,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: AppColors.onSurface,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-
-        // Category & Location Pills
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: [
-            TagChip(
-              label: ticket.categoryName,
-              icon: Icons.category_outlined,
-              backgroundColor: AppColors.primaryContainer.withValues(alpha: 0.45),
-              foregroundColor: AppColors.onPrimaryContainer,
-            ),
-            TagChip(
-              label: ticket.formattedLocation,
-              icon: Icons.location_on_outlined,
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.base),
-
-        // Description
-        Text(
-          ticket.description,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            height: 1.5,
-            color: AppColors.onSurface,
-          ),
-        ),
-
-        // Photo Preview (FR-3.5.2)
-        if (ticket.imageUrl != null && ticket.imageUrl!.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.base),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.medium),
-            child: AspectRatio(
-              aspectRatio: 16 / 9,
-              child: Image.file(
-                File(ticket.imageUrl!),
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Container(
-                  color: AppColors.surfaceContainer,
-                  alignment: Alignment.center,
-                  child: const Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.broken_image_outlined,
-                        size: 36,
-                        color: AppColors.onSurfaceVariant,
+              // Reporter & Handler Metadata Container
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(AppRadius.large),
+                  border: Border.all(color: AppColors.hairline),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        InitialsAvatar(name: ticket.reporterName, radius: 18),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                ticket.reporterName,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                'Dilaporkan ${DateFormatter.formatDateTime(ticket.createdAt)}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: AppColors.inkMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (ticket.agentName != null &&
+                        ticket.agentName!.trim().isNotEmpty) ...[
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                        child: Divider(height: 1, color: AppColors.hairline),
                       ),
-                      SizedBox(height: AppSpacing.xs),
-                      Text('File foto tidak ditemukan di perangkat'),
+                      Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: const BoxDecoration(
+                              color: AppColors.brandIndigoSoft,
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: const Icon(
+                              Icons.engineering_outlined,
+                              size: 18,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Ditangani oleh',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: AppColors.inkMuted,
+                                  ),
+                                ),
+                                Text(
+                                  ticket.agentName!,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.base),
+
+              // Description
+              Text(
+                'Deskripsi Kendala',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: AppColors.inkMuted,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                ticket.description,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  height: 1.55,
+                  color: AppColors.onSurface,
+                ),
+              ),
+
+              // Photo Preview (FR-3.5.2)
+              if (ticket.imageUrl != null && ticket.imageUrl!.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.base),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.large),
+                  child: Stack(
+                    children: [
+                      AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: Image.file(
+                          File(ticket.imageUrl!),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Container(
+                            color: AppColors.surfaceContainer,
+                            alignment: Alignment.center,
+                            child: const Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.broken_image_outlined,
+                                  size: 36,
+                                  color: AppColors.onSurfaceVariant,
+                                ),
+                                SizedBox(height: AppSpacing.xs),
+                                Text('File foto tidak ditemukan di perangkat'),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: AppSpacing.md,
+                        bottom: AppSpacing.md,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface.withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(AppRadius.full),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.photo_camera_outlined,
+                                size: 14,
+                                color: AppColors.onSecondaryContainer,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Foto Bukti Lapangan',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: AppColors.onSurface,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ),
-            ),
-          ),
-        ],
-        const SizedBox(height: AppSpacing.lg),
-
-        // Support Action (FR-3.5.4, FR-3.5.5)
-        if (!isAdmin) ...[
-          Row(
-            children: [
-              MostLikedButton(
-                supportCount: ticket.supportCount,
-                isSupported: ticket.isSupportedByMe,
-                isDisabled: isOwnTicket,
-                isLoading: isTogglingSupport,
-                onPressed: onToggleSupport,
-              ),
-              if (isOwnTicket) ...[
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    'Aduan Anda sendiri',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
               ],
+
+              const SizedBox(height: AppSpacing.base),
+              const Divider(height: 1, color: AppColors.hairline),
+              const SizedBox(height: AppSpacing.md),
+
+              // Support Action (FR-3.5.4, FR-3.5.5)
+              if (!isAdmin) ...[
+                Row(
+                  children: [
+                    Flexible(
+                      child: MostLikedButton(
+                        supportCount: ticket.supportCount,
+                        isSupported: ticket.isSupportedByMe,
+                        isDisabled: isOwnTicket || ticket.status.isCompleted,
+                        isLoading: isTogglingSupport,
+                        onPressed: onToggleSupport,
+                      ),
+                    ),
+                    if (isOwnTicket) ...[
+                      const SizedBox(width: AppSpacing.sm),
+                      TagChip(
+                        label: 'Aduan Anda sendiri',
+                        backgroundColor: AppColors.surfaceContainer,
+                        foregroundColor: AppColors.inkMuted,
+                      ),
+                    ],
+                  ],
+                ),
+              ] else
+                TagChip(
+                  label: '${ticket.supportCount} Dukungan Civitas',
+                  icon: Icons.favorite_border_rounded,
+                  backgroundColor: AppColors.supportRoseContainer,
+                  foregroundColor: AppColors.supportRoseText,
+                  borderColor: AppColors.supportRoseBorder,
+                ),
             ],
           ),
-        ] else
-          TagChip(
-            label: '${ticket.supportCount} Dukungan Civitas',
-            icon: Icons.thumb_up_alt_outlined,
-          ),
+        ),
 
         // Agent Controls (FR-3.6.5, FR-3.6.7)
         if (isAgent) ...[
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.base),
           _AgentStatusControlCard(
             ticket: ticket,
             isUpdating: isUpdatingStatus,
@@ -367,61 +523,124 @@ class _TicketDetailContent extends StatelessWidget {
           ),
         ],
 
-        // Status History (FR-3.5.3)
-        const SizedBox(height: AppSpacing.lg),
-        Text(
-          'Riwayat Penanganan',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
+        // Status History Timeline Card (FR-3.5.3)
+        const SizedBox(height: AppSpacing.base),
+        GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SectionTitle(
+                title: 'Riwayat Penanganan',
+                icon: Icons.history_rounded,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              if (ticket.statusHistories.isEmpty)
+                Text(
+                  'Belum ada riwayat perubahan status.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.inkMuted,
+                  ),
+                )
+              else
+                Column(
+                  children: List.generate(ticket.statusHistories.length, (i) {
+                    final history = ticket.statusHistories[i];
+                    final isLast = i == ticket.statusHistories.length - 1;
+                    return _HistoryTimelineRow(
+                      status: history.status,
+                      actorName: history.changedByName ?? 'Sistem',
+                      timestamp: DateFormatter.formatDateTime(history.changedAt),
+                      isLast: isLast,
+                    );
+                  }),
+                ),
+            ],
           ),
         ),
-        const SizedBox(height: AppSpacing.sm),
-        if (ticket.statusHistories.isEmpty)
-          Text(
-            'Belum ada riwayat perubahan status.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: AppColors.onSurfaceVariant,
-            ),
-          )
-        else
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                children: ticket.statusHistories.map((history) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                    child: Row(
-                      children: [
-                        StatusBadge(status: history.status),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                history.changedByName ?? 'Sistem',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                DateFormatter.formatDateTime(history.changedAt),
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: AppColors.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+      ],
+    );
+  }
+}
+
+class _HistoryTimelineRow extends StatelessWidget {
+  const _HistoryTimelineRow({
+    required this.status,
+    required this.actorName,
+    required this.timestamp,
+    required this.isLast,
+  });
+
+  final TicketStatus status;
+  final String actorName;
+  final String timestamp;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dotColor = switch (status) {
+      TicketStatus.baru => AppColors.statusBaru,
+      TicketStatus.diproses => AppColors.statusDiproses,
+      TicketStatus.selesai => AppColors.statusSelesai,
+      TicketStatus.ditutup => AppColors.statusDitutup,
+    };
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 20,
+            child: Column(
+              children: [
+                const SizedBox(height: 6),
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      color: AppColors.hairline,
                     ),
-                  );
-                }).toList(),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 0 : AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  StatusBadge(status: status),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    actorName,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                  Text(
+                    timestamp,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.inkMuted,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -444,72 +663,85 @@ class _AgentStatusControlCard extends StatelessWidget {
     final theme = Theme.of(context);
     final nextOptions = ticket.status.allowedNextFromAgentDropdown;
 
-    return Card(
-      color: AppColors.surfaceContainerLow,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.base),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(
+    return GlassCard(
+      borderColor: AppColors.brandIndigoSoft,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: const BoxDecoration(
+                  color: AppColors.brandIndigoSoft,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: const Icon(
                   Icons.engineering_rounded,
-                  size: 20,
+                  size: 18,
                   color: AppColors.primary,
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Text(
-                  'Tindakan Agen',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            if (ticket.status == TicketStatus.baru)
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: isUpdating ? null : onClaim,
-                  icon: const Icon(Icons.assignment_ind_rounded),
-                  label: const Text('Klaim Aduan Ini'),
-                ),
-              )
-            else if (ticket.status == TicketStatus.diproses)
-              DropdownButtonFormField<TicketStatus>(
-                key: ValueKey(ticket.status),
-                initialValue: null,
-                decoration: const InputDecoration(
-                  labelText: 'Ubah Status Penanganan',
-                  hintText: 'Pilih status berikutnya...',
-                ),
-                items: nextOptions
-                    .map(
-                      (status) => DropdownMenuItem<TicketStatus>(
-                        value: status,
-                        child: Text(status.label),
-                      ),
-                    )
-                    .toList(),
-                onChanged: isUpdating
-                    ? null
-                    : (selected) {
-                        if (selected != null) {
-                          onUpdateStatus(selected);
-                        }
-                      },
-              )
-            else
+              ),
+              const SizedBox(width: AppSpacing.md),
               Text(
-                'Status aduan sudah ${ticket.status.label} dan tidak dapat diubah lagi.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.onSurfaceVariant,
+                'Tindakan Agen',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-          ],
-        ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          if (ticket.status == TicketStatus.baru)
+            GradientButton(
+              label: 'Klaim Aduan Ini',
+              icon: Icons.assignment_ind_rounded,
+              isLoading: isUpdating,
+              onPressed: isUpdating ? null : onClaim,
+            )
+          else if (ticket.status == TicketStatus.diproses)
+            DropdownButtonFormField<TicketStatus>(
+              key: ValueKey(ticket.status),
+              initialValue: null,
+              decoration: const InputDecoration(
+                labelText: 'Ubah Status Penanganan',
+                hintText: 'Pilih status berikutnya...',
+              ),
+              items: nextOptions
+                  .map(
+                    (status) => DropdownMenuItem<TicketStatus>(
+                      value: status,
+                      child: Text(status.label),
+                    ),
+                  )
+                  .toList(),
+              onChanged: isUpdating
+                  ? null
+                  : (selected) {
+                      if (selected != null) {
+                        onUpdateStatus(selected);
+                      }
+                    },
+            )
+          else
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(AppRadius.medium),
+                border: Border.all(color: AppColors.hairline),
+              ),
+              child: Text(
+                'Status aduan sudah ${ticket.status.label} dan tidak dapat diubah lagi.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.inkMuted,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
