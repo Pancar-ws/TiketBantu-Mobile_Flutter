@@ -4,7 +4,16 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/constants/role.dart';
 import '../../core/widgets/state_views.dart';
+import '../../features/admin/monitoring_screen.dart';
+import '../../features/admin/user_management_screen.dart';
+import '../../features/auth/login_screen.dart';
+import '../../features/auth/register_screen.dart';
+import '../../features/create_ticket/create_ticket_screen.dart';
+import '../../features/create_ticket/edit_ticket_screen.dart';
 import '../../features/feed/feed_screen.dart';
+import '../../features/profile/my_tickets_notifier.dart';
+import '../../features/profile/my_tickets_screen.dart';
+import '../../features/profile/profile_screen.dart';
 import '../../features/ticket_detail/ticket_detail_screen.dart';
 import '../../providers.dart';
 
@@ -16,12 +25,15 @@ class AppRoutes {
   static const feed = '/feed';
   static const createTicket = '/create-ticket';
   static const ticketDetail = '/ticket/:id';
+  static const editTicket = '/ticket/:id/edit';
   static const myTickets = '/my-tickets';
   static const profile = '/profile';
   static const monitoring = '/monitoring';
   static const userManagement = '/user-management';
 
   static String ticketDetailPath(int id) => '/ticket/$id';
+
+  static String editTicketPath(int id) => '/ticket/$id/edit';
 }
 
 /// Evaluates route access based on authentication state and active user role.
@@ -47,7 +59,8 @@ String? guardRoute({
     return AppRoutes.feed;
   }
 
-  if (location == AppRoutes.createTicket && role == Role.agen) {
+  if ((location == AppRoutes.createTicket || location.endsWith('/edit')) &&
+      role == Role.agen) {
     return AppRoutes.feed;
   }
 
@@ -55,33 +68,35 @@ String? guardRoute({
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final session = ref.watch(sessionProvider);
+  final refreshNotifier = ValueNotifier<int>(0);
+  ref.listen<SessionState>(sessionProvider, (_, _) {
+    refreshNotifier.value++;
+  });
+  ref.onDispose(refreshNotifier.dispose);
 
-  return GoRouter(
+  final router = GoRouter(
     initialLocation: AppRoutes.feed,
-    redirect: (context, state) => guardRoute(
-      isLoggedIn: session.isLoggedIn,
-      role: session.role,
-      location: state.matchedLocation,
-    ),
+    refreshListenable: refreshNotifier,
+    redirect: (context, state) {
+      final session = ref.read(sessionProvider);
+      return guardRoute(
+        isLoggedIn: session.isLoggedIn,
+        role: session.role,
+        location: state.matchedLocation,
+      );
+    },
     routes: [
       GoRoute(
         path: AppRoutes.login,
         name: 'login',
-        builder: (context, state) => const _PlaceholderRouteScreen(
-          title: 'Masuk Akun',
-          description: 'Halaman login multi-role sedang disiapkan.',
-          icon: Icons.lock_outline_rounded,
+        builder: (context, state) => LoginScreen(
+          initialEmail: state.extra is String ? state.extra as String : null,
         ),
       ),
       GoRoute(
         path: AppRoutes.register,
         name: 'register',
-        builder: (context, state) => const _PlaceholderRouteScreen(
-          title: 'Daftar Pelapor',
-          description: 'Halaman pendaftaran akun pelapor sedang disiapkan.',
-          icon: Icons.person_add_alt_1_rounded,
-        ),
+        builder: (context, state) => const RegisterScreen(),
       ),
       GoRoute(
         path: AppRoutes.feed,
@@ -91,11 +106,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.createTicket,
         name: 'createTicket',
-        builder: (context, state) => const _PlaceholderRouteScreen(
-          title: 'Buat Aduan Baru',
-          description: 'Formulir pengajuan aduan fasilitas sedang disiapkan.',
-          icon: Icons.add_circle_outline_rounded,
-        ),
+        builder: (context, state) => const CreateTicketScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.editTicket,
+        name: 'editTicket',
+        builder: (context, state) {
+          final idParam = state.pathParameters['id'];
+          final ticketId = int.tryParse(idParam ?? '');
+          if (ticketId == null || ticketId <= 0) {
+            return Scaffold(
+              appBar: AppBar(title: const Text('Edit Aduan')),
+              body: const EmptyState(
+                message: 'Aduan tidak ditemukan',
+                icon: Icons.search_off_rounded,
+              ),
+            );
+          }
+          return EditTicketScreen(ticketId: ticketId);
+        },
       ),
       GoRoute(
         path: AppRoutes.ticketDetail,
@@ -118,38 +147,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.myTickets,
         name: 'myTickets',
-        builder: (context, state) => const _PlaceholderRouteScreen(
-          title: 'Aduan Saya',
-          description: 'Daftar aduan milik Anda sedang disiapkan.',
-          icon: Icons.assignment_outlined,
+        builder: (context, state) => MyTicketsScreen(
+          initialTab: MyTicketsTab.fromQuery(
+            state.uri.queryParameters['tab'],
+          ),
         ),
       ),
       GoRoute(
         path: AppRoutes.profile,
         name: 'profile',
-        builder: (context, state) => const _PlaceholderRouteScreen(
-          title: 'Profil Saya',
-          description: 'Halaman profil pengguna dan statistik sedang disiapkan.',
-          icon: Icons.person_outline_rounded,
-        ),
+        builder: (context, state) => const ProfileScreen(),
       ),
       GoRoute(
         path: AppRoutes.monitoring,
         name: 'monitoring',
-        builder: (context, state) => const _PlaceholderRouteScreen(
-          title: 'Monitoring Admin',
-          description: 'Dashboard statistik pengaduan Admin sedang disiapkan.',
-          icon: Icons.analytics_outlined,
-        ),
+        builder: (context, state) => const MonitoringScreen(),
       ),
       GoRoute(
         path: AppRoutes.userManagement,
         name: 'userManagement',
-        builder: (context, state) => const _PlaceholderRouteScreen(
-          title: 'Manajemen Akun & Kategori',
-          description: 'Halaman pengelolaan akun & kategori sedang disiapkan.',
-          icon: Icons.manage_accounts_outlined,
-        ),
+        builder: (context, state) => const UserManagementScreen(),
       ),
     ],
     errorBuilder: (context, state) => Scaffold(
@@ -162,29 +179,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ),
   );
+
+  ref.onDispose(router.dispose);
+  return router;
 });
-
-class _PlaceholderRouteScreen extends StatelessWidget {
-  const _PlaceholderRouteScreen({
-    required this.title,
-    required this.description,
-    required this.icon,
-  });
-
-  final String title;
-  final String description;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: EmptyState(
-        message: description,
-        icon: icon,
-        actionLabel: 'Kembali ke Feed',
-        onAction: () => context.go(AppRoutes.feed),
-      ),
-    );
-  }
-}

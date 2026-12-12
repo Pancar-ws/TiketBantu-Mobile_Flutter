@@ -2,9 +2,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/constants/role.dart';
 import '../../core/constants/ticket_status.dart';
+import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_spacing.dart';
@@ -20,6 +22,8 @@ import '../../core/widgets/status_badge.dart';
 import '../../core/widgets/tag_chip.dart';
 import '../../domain/models/ticket.dart';
 import '../../providers.dart';
+import '../feed/feed_notifier.dart';
+import '../profile/my_tickets_notifier.dart';
 import 'comment_section.dart';
 import 'detail_notifier.dart';
 
@@ -58,12 +62,83 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
   }
 
   Future<void> _handleClaimTicket() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Klaim Aduan Ini?'),
+        content: const Text(
+          'Aduan akan berpindah status menjadi Diproses dan ditugaskan kepada Anda. Lanjutkan klaim?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Ya, Klaim'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
     try {
       await ref.read(detailProvider(widget.ticketId).notifier).claimTicket();
+      ref.invalidate(myTicketsListProvider);
+      ref.invalidate(monitoringStatsProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Aduan berhasil diklaim.')),
       );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+    }
+  }
+
+  Future<void> _handleSoftDeleteTicket() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus Aduan?'),
+        content: const Text(
+          'Aduan akan diarsipkan (soft-delete) dan disembunyikan dari Feed publik. Lanjutkan?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: AppColors.onError,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Ya, Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await ref
+          .read(ticketRepositoryProvider)
+          .softDeleteTicket(ticketId: widget.ticketId);
+      ref.invalidate(feedProvider);
+      ref.invalidate(myTicketsListProvider);
+      ref.invalidate(monitoringStatsProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Aduan berhasil dihapus.')),
+      );
+      GoRouter.maybeOf(context)?.go(AppRoutes.feed);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -106,12 +181,49 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
 
     final detailAsync = ref.watch(detailProvider(widget.ticketId));
     final session = ref.watch(sessionProvider);
+    final loadedTicket = detailAsync.value?.ticket;
+    final canEditTicket = loadedTicket != null &&
+        loadedTicket.status == TicketStatus.baru &&
+        (session.userId == loadedTicket.reporterId ||
+            session.role == Role.admin);
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppTopBar(
         title: 'Detail Aduan',
         subtitle: _ticketCode,
+        onBackPressed: () {
+          if (Navigator.of(context).canPop()) {
+            Navigator.of(context).pop();
+          } else {
+            GoRouter.maybeOf(context)?.go(AppRoutes.feed);
+          }
+        },
+        actions: [
+          if (canEditTicket)
+            IconButton(
+              tooltip: 'Edit Aduan',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: () {
+                GoRouter.maybeOf(context)
+                    ?.go(AppRoutes.editTicketPath(loadedTicket.id));
+              },
+              icon: const Icon(
+                Icons.edit_outlined,
+                color: AppColors.primary,
+              ),
+            ),
+          if (loadedTicket != null && session.role == Role.admin)
+            IconButton(
+              tooltip: 'Hapus Aduan',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: _handleSoftDeleteTicket,
+              icon: const Icon(
+                Icons.delete_outline_rounded,
+                color: AppColors.error,
+              ),
+            ),
+        ],
       ),
       body: AppBackground(
         child: detailAsync.when(
@@ -479,25 +591,24 @@ class _TicketDetailContent extends StatelessWidget {
 
               // Support Action (FR-3.5.4, FR-3.5.5)
               if (!isAdmin) ...[
-                Row(
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Flexible(
-                      child: MostLikedButton(
-                        supportCount: ticket.supportCount,
-                        isSupported: ticket.isSupportedByMe,
-                        isDisabled: isOwnTicket || ticket.status.isCompleted,
-                        isLoading: isTogglingSupport,
-                        onPressed: onToggleSupport,
-                      ),
+                    MostLikedButton(
+                      supportCount: ticket.supportCount,
+                      isSupported: ticket.isSupportedByMe,
+                      isDisabled: isOwnTicket || ticket.status.isCompleted,
+                      isLoading: isTogglingSupport,
+                      onPressed: onToggleSupport,
                     ),
-                    if (isOwnTicket) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      TagChip(
+                    if (isOwnTicket)
+                      const TagChip(
                         label: 'Aduan Anda sendiri',
                         backgroundColor: AppColors.surfaceContainer,
                         foregroundColor: AppColors.inkMuted,
                       ),
-                    ],
                   ],
                 ),
               ] else
@@ -705,6 +816,7 @@ class _AgentStatusControlCard extends StatelessWidget {
             DropdownButtonFormField<TicketStatus>(
               key: ValueKey(ticket.status),
               initialValue: null,
+              isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Ubah Status Penanganan',
                 hintText: 'Pilih status berikutnya...',

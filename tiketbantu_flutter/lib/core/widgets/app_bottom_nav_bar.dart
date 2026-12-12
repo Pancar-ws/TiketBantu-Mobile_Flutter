@@ -129,10 +129,12 @@ class AppBottomNavBar extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 for (final item in leftItems)
-                  _BottomNavItemTile(
-                    item: item,
-                    selected: currentRoute == item.route,
-                    onTap: () => onNavigate(item.route),
+                  Flexible(
+                    child: _BottomNavItemTile(
+                      item: item,
+                      selected: currentRoute == item.route,
+                      onTap: () => onNavigate(item.route),
+                    ),
                   ),
                 if (createItem != null)
                   _FloatingCreateButton(
@@ -140,10 +142,12 @@ class AppBottomNavBar extends StatelessWidget {
                     onTap: () => onNavigate(createItem.route),
                   ),
                 for (final item in rightItems)
-                  _BottomNavItemTile(
-                    item: item,
-                    selected: currentRoute == item.route,
-                    onTap: () => onNavigate(item.route),
+                  Flexible(
+                    child: _BottomNavItemTile(
+                      item: item,
+                      selected: currentRoute == item.route,
+                      onTap: () => onNavigate(item.route),
+                    ),
                   ),
               ],
             ),

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/widgets/app_bottom_nav_bar.dart';
 import '../../core/widgets/state_views.dart';
 import '../../core/widgets/ticket_card.dart';
 import '../../domain/models/feed_query.dart';
@@ -146,6 +148,16 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                 loading: () => const SizedBox.shrink(),
                 error: (_, _) => const SizedBox.shrink(),
               ),
+              if (isWide) ...[
+                for (final dest in navDestinationsForRole(session.role))
+                  if (dest.route != AppRoutes.feed)
+                    IconButton(
+                      tooltip: dest.label,
+                      onPressed: () =>
+                          GoRouter.maybeOf(context)?.go(dest.route),
+                      icon: Icon(dest.icon),
+                    ),
+              ],
               if (!isWide)
                 IconButton(
                   tooltip: 'Buka filter',
@@ -158,6 +170,14 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                 ),
             ],
           ),
+          extendBody: !isWide,
+          bottomNavigationBar: isWide
+              ? null
+              : AppBottomNavBar(
+                  currentRoute: AppRoutes.feed,
+                  role: session.role,
+                  onNavigate: (route) => GoRouter.maybeOf(context)?.go(route),
+                ),
           endDrawer: isWide
               ? null
               : FilterDrawer(onResetSearch: () => _searchController.clear()),
