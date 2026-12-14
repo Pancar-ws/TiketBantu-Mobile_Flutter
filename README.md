@@ -1,17 +1,44 @@
-# tiketbantu_flutter
+# TiketBantu Mobile (Flutter)
 
-A new Flutter project.
+Aplikasi helpdesk dan pengaduan fasilitas kampus publik berbasis **Flutter (Offline-First / Standalone)** dengan mekanisme urgensi publik ***Most Liked***.
 
-## Getting Started
+## Fitur Utama
+- **Multi-Role & Proteksi Rute**: 3 role (*Pelapor*, *Agen*, *Admin*) dengan Login/Register lokal dan `GoRouter` guard.
+- **Feed Publik Adaptif**: Layout responsif HP–tablet–desktop, *infinite scroll*, pencarian, dan filter (status, kategori, sort).
+- **Urgensi Publik (*Most Liked*)**: Tombol *"Saya Juga Mengalami"* menaikkan prioritas aduan otomatis; tiket `✓ Selesai` / `Ditutup` dikelompokkan di bawah.
+- **Pengajuan Aduan + Foto Lokal**: Form aduan dengan lampiran maksimal 1 foto (JPG/PNG, ≤5 MB) tersimpan di perangkat.
+- **Auto-Claim, Status & Komentar**: Agen mengklaim tiket `Baru` secara mandiri, memperbarui status linear, dan berdiskusi via komentar.
+- **Profil & Admin Monitoring**: Statistik pengguna, *Aduan Saya*, dashboard agregasi kategori/status Admin, manajemen akun/kategori, serta *soft delete*.
 
-This project is a starting point for a Flutter application.
+## Tech Stack
+- **Framework**: Flutter & Dart (Material Design 3 — *Campus Glass*)
+- **State Management & DI**: Riverpod
+- **Database Lokal**: Drift (SQLite — 6 tabel berelasi + seeder)
+- **Navigasi & Sesi**: GoRouter & SharedPreferences
+- **Media & Penyimpanan**: `image_picker` & `path_provider`
 
-A few resources to get you started if this is your first Flutter project:
+## Cara Menjalankan
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```bash
+cd tiketbantu_flutter
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Akun Demo (Data Seeder)
+
+| Role | Email | Password |
+|---|---|---|
+| **Pelapor** | `budi.santoso@kampus.ac.id` | `hash_pelapor_1` |
+| **Agen** | `agus.agen@kampus.ac.id` | `hash_agen_1` |
+| **Admin** | `admin.sarpras@kampus.ac.id` | `hash_admin_1` |
+
+## Tim Pengembang (Informatika UNSOED · 2026)
+- **Pancar** — Fondasi Data (Drift), `GoRouter` Guard & Admin Stats
+- **Alzeena** — Design System *Campus Glass*, Layout Adaptif & Komponen UI
+- **Satria** — Feed Publik, Filter Dinamis, *Most Liked* & Komentar Real-Time
+- **Syafa** — Autentikasi UI, Form Aduan (+Foto), Profil & Admin Dashboard
+
+Dokumentasi lengkap dan pembagian kerja tersedia di [`tiketbantu_flutter/docs/flutter_docs/`](tiketbantu_flutter/docs/flutter_docs/PEMBAGIAN_KERJA_TiketBantu.md).
