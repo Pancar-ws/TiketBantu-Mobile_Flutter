@@ -70,21 +70,14 @@ void main() {
 
         expect(find.byType(ProfileScreen), findsOneWidget);
         expect(find.text('Budi Santoso'), findsOneWidget);
-        expect(find.text('Akses Cepat'), findsOneWidget);
-        expect(find.text('Bantuan & Informasi'), findsOneWidget);
+        expect(find.text('NOMOR INDUK (NIM / NIP)'), findsOneWidget);
+        expect(find.text('Aktif (Terverifikasi)'), findsOneWidget);
+        expect(find.text('Aktivitas Aduan'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
-        // Open GuideDialog from HelpAndInfoCard
-        await tester.ensureVisible(find.text('Panduan Penggunaan'));
-        await tester.tap(find.text('Panduan Penggunaan'));
-        await tester.pumpAndSettle();
-        expect(find.text('Panduan TiketBantu'), findsOneWidget);
-        await tester.tap(find.text('Mengerti'));
-        await tester.pumpAndSettle();
-
-        // Navigate to MyTicketsScreen via QuickShortcutsCard
-        await tester.ensureVisible(find.text('Aduan Saya').last);
-        await tester.tap(find.text('Aduan Saya').last);
+        // Navigate to MyTicketsScreen via UserStatsCard
+        await tester.ensureVisible(find.text('Aduan Saya').first);
+        await tester.tap(find.text('Aduan Saya').first);
         await tester.pumpAndSettle();
         expect(find.byType(MyTicketsScreen), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -281,24 +274,25 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(MonitoringScreen), findsOneWidget);
-        expect(find.text('Total Aduan Aktif'), findsOneWidget);
-        expect(find.text('Distribusi Per Kategori'), findsOneWidget);
-        expect(find.text('Lokasi Gedung Terbanyak'), findsOneWidget);
+        expect(find.text('Total Aduan Masuk'), findsOneWidget);
+        expect(find.text('Distribusi Kategori Masalah'), findsOneWidget);
+        expect(find.text('Prioritas Dukungan Terbanyak'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
-        // Navigate to UserManagementScreen
-        await tester.ensureVisible(find.text('Kelola Akun & Kategori'));
-        await tester.tap(find.text('Kelola Akun & Kategori'));
+        // Navigate to UserManagementScreen (Kategori Masalah tab) via Aksi Master Data
+        await tester.ensureVisible(find.text('Kelola Kategori'));
+        await tester.tap(find.text('Kelola Kategori'));
         await tester.pumpAndSettle();
 
         expect(find.byType(UserManagementScreen), findsOneWidget);
-        expect(find.text('Budi Santoso'), findsOneWidget);
+        expect(find.text('Kelola Master Data'), findsOneWidget);
+        expect(find.text('Teknologi & IT'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
-        // Switch to Kategori tab
-        await tester.tap(find.text('Kategori'));
+        // Switch to Akun Pengguna tab
+        await tester.tap(find.text('Akun Pengguna'));
         await tester.pumpAndSettle();
-        expect(find.text('Teknologi & IT'), findsOneWidget);
+        expect(find.text('Budi Santoso'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox.shrink());

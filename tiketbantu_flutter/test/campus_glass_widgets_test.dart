@@ -88,10 +88,11 @@ void main() {
     expect(find.text('✓ Selesai'), findsOneWidget);
     expect(find.text('Baru'), findsOneWidget);
     expect(find.text('Hardware'), findsNWidgets(2));
-    expect(find.text('Saya Juga Mengalami (14)'), findsNWidgets(2));
+    expect(find.text('Detail Aduan'), findsNWidgets(2));
+    expect(find.text('14'), findsNWidgets(2));
 
     // Tap active ticket's MostLikedButton
-    await tester.tap(find.text('Saya Juga Mengalami (14)').last);
+    await tester.tap(find.byType(MostLikedButton).last);
     expect(tappedSupport, isTrue);
 
     // Ensure touch target is at least 48x48dp
@@ -155,11 +156,13 @@ void main() {
     expect(find.byType(NavigationDrawer), findsNothing);
     expect(find.text('Feed Utama'), findsOneWidget);
 
-    // Medium (600-839dp): NavigationRail + 2-column dashboard
+    // Medium (600-839dp): NavigationRail + 2-column dashboard (Admin: no '+')
     await pumpAtWidth(700, Role.admin);
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(AppBottomNavBar), findsNothing);
-    expect(find.text('Monitoring'), findsOneWidget);
+    expect(find.text('Kelola'), findsOneWidget);
+    expect(find.text('Statistik'), findsOneWidget);
+    expect(find.text('Buat Aduan'), findsNothing);
     expect(find.text('Sidebar Filter'), findsOneWidget);
 
     // Expanded (>=840dp): permanent NavigationDrawer

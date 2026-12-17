@@ -8,11 +8,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/validators.dart';
+import '../../core/widgets/adaptive_scaffold.dart';
 import '../../core/widgets/app_background.dart';
-import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_text_field.dart';
-import '../../core/widgets/app_top_bar.dart';
-import '../../core/widgets/filter_pill.dart';
 import '../../core/widgets/initials_avatar.dart';
 import '../../core/widgets/state_views.dart';
 import '../../domain/models/category.dart';
@@ -23,7 +21,12 @@ import 'admin_notifier.dart';
 enum _ManagementTab { users, categories }
 
 class UserManagementScreen extends ConsumerStatefulWidget {
-  const UserManagementScreen({super.key});
+  const UserManagementScreen({
+    super.key,
+    this.initialShowCategories = false,
+  });
+
+  final bool initialShowCategories;
 
   @override
   ConsumerState<UserManagementScreen> createState() =>
@@ -31,7 +34,25 @@ class UserManagementScreen extends ConsumerStatefulWidget {
 }
 
 class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
-  _ManagementTab _activeTab = _ManagementTab.users;
+  late _ManagementTab _activeTab;
+
+  @override
+  void initState() {
+    super.initState();
+    _activeTab = widget.initialShowCategories
+        ? _ManagementTab.categories
+        : _ManagementTab.users;
+  }
+
+  @override
+  void didUpdateWidget(covariant UserManagementScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialShowCategories != widget.initialShowCategories) {
+      _activeTab = widget.initialShowCategories
+          ? _ManagementTab.categories
+          : _ManagementTab.users;
+    }
+  }
 
   Future<void> _openCreateUserDialog() async {
     final formKey = GlobalKey<FormState>();
@@ -140,7 +161,7 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
                       }
                     }
                   },
-                  child: const Text('Simpan Akun'),
+                  child: const Text('Simpan'),
                 ),
               ],
             );
@@ -227,13 +248,13 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
     final created = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Tambah Kategori Fasilitas'),
+        title: const Text('Tambah Kategori Sarpras'),
         content: Form(
           key: formKey,
           child: AppTextField(
             controller: nameController,
-            label: 'Nama Kategori',
-            hintText: 'Contoh: Kebersihan & Taman',
+            label: '',
+            hintText: 'Nama Kategori (contoh: Sanitasi Gedung)',
             validator: (value) {
               final trimmed = value?.trim() ?? '';
               if (trimmed.isEmpty) return 'Nama kategori wajib diisi.';
@@ -247,7 +268,7 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Batal'),
           ),
-          FilledButton(
+          TextButton(
             onPressed: () async {
               if (!(formKey.currentState?.validate() ?? false)) return;
               final ok = await ref
@@ -258,7 +279,10 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
                 Navigator.of(dialogContext).pop(true);
               }
             },
-            child: const Text('Tambah'),
+            child: const Text(
+              'Simpan',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ),
@@ -280,7 +304,7 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Arsipkan Kategori?'),
         content: Text(
-          'Kategori "${category.name}" akan diarsipkan (soft-delete) dan tidak tampil pada pilihan buat aduan baru. Lanjutkan?',
+          'Kategori "${category.name}" akan diarsipkan dan tidak tampil pada pilihan buat aduan baru. Lanjutkan?',
         ),
         actions: [
           TextButton(
@@ -318,56 +342,96 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
     final session = ref.watch(sessionProvider);
     final usersAsync = ref.watch(allUsersProvider);
     final categoriesAsync = ref.watch(categoriesProvider);
+    final textTheme = Theme.of(context).textTheme;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppTopBar(
-        title: 'Manajemen Akun & Kategori',
-        subtitle: 'Data master pengguna & kategori kampus',
-        onBackPressed: () => context.go(AppRoutes.monitoring),
-      ),
-      body: AppBackground(
+    return AdaptiveScaffold(
+      currentRoute: AppRoutes.userManagement,
+      role: session.role,
+      onNavigate: (route) => context.go(route),
+      body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.base,
-                  vertical: AppSpacing.sm,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.base,
+                AppSpacing.md,
+                AppSpacing.base,
+                AppSpacing.sm,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Kelola Master Data',
+                      style: textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.onSurface,
+                      ),
+                    ),
+                  ),
+                  Tooltip(
+                    message: _activeTab == _ManagementTab.users
+                        ? 'Tambah Akun Baru'
+                        : 'Tambah Kategori Sarpras',
+                    child: Material(
+                      color: AppColors.primary,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: _activeTab == _ManagementTab.users
+                            ? _openCreateUserDialog
+                            : _openCreateCategoryDialog,
+                        customBorder: const CircleBorder(),
+                        child: const SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Icon(
+                            Icons.add_rounded,
+                            color: AppColors.onPrimary,
+                            size: 24,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              decoration: const BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: AppColors.hairline),
                 ),
-                child: Row(
-                  children: [
-                    FilterPill(
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _UnderlineTabButton(
                       label: 'Akun Pengguna',
-                      icon: Icons.people_outline_rounded,
                       selected: _activeTab == _ManagementTab.users,
                       onTap: () =>
                           setState(() => _activeTab = _ManagementTab.users),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    FilterPill(
-                      label: 'Kategori',
-                      icon: Icons.category_outlined,
+                  ),
+                  Expanded(
+                    child: _UnderlineTabButton(
+                      label: 'Kategori Masalah',
                       selected: _activeTab == _ManagementTab.categories,
-                      onTap: () => setState(
-                        () => _activeTab = _ManagementTab.categories,
-                      ),
+                      onTap: () =>
+                          setState(() => _activeTab = _ManagementTab.categories),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
             Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: _activeTab == _ManagementTab.users
-                      ? _buildUsersTab(usersAsync, session.userId)
-                      : _buildCategoriesTab(categoriesAsync),
-                ),
-              ),
+              child: _activeTab == _ManagementTab.users
+                  ? _buildUsersTab(
+                      usersAsync: usersAsync,
+                      currentUserId: session.userId,
+                    )
+                  : _buildCategoriesTab(categoriesAsync: categoriesAsync),
             ),
           ],
         ),
@@ -375,10 +439,11 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
     );
   }
 
-  Widget _buildUsersTab(
-    AsyncValue<List<domain.User>> usersAsync,
-    int currentUserId,
-  ) {
+  Widget _buildUsersTab({
+    required AsyncValue<List<domain.User>> usersAsync,
+    required int currentUserId,
+  }) {
+    final textTheme = Theme.of(context).textTheme;
     return usersAsync.when(
       loading: () => const SkeletonLoading(itemCount: 4),
       error: (_, _) => ErrorState(
@@ -386,102 +451,115 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
         onRetry: () => ref.invalidate(allUsersProvider),
       ),
       data: (users) {
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.base,
-            AppSpacing.sm,
-            AppSpacing.base,
-            AppSpacing.xxl,
-          ),
-          children: [
-            GradientButton(
-              label: 'Tambah Akun (Pelapor / Agen / Admin)',
-              icon: Icons.person_add_alt_1_rounded,
-              onPressed: _openCreateUserDialog,
-            ),
-            const SizedBox(height: AppSpacing.base),
-            if (users.isEmpty)
-              const EmptyState(
-                message: 'Belum ada pengguna terdaftar.',
-                icon: Icons.people_outline_rounded,
-              )
-            else
-              ...users.map((user) {
-                final isSelf = user.id == currentUserId;
-                return Padding(
-                  key: ValueKey('user_${user.id}'),
-                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                  child: GlassCard(
-                    padding: const EdgeInsets.all(AppSpacing.md),
+        if (users.isEmpty) {
+          return const EmptyState(
+            message: 'Belum ada akun terdaftar.',
+            icon: Icons.people_outline_rounded,
+          );
+        }
+
+        return RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(allUsersProvider);
+            await ref.read(allUsersProvider.future);
+          },
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: ListView.separated(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.base,
+                  AppSpacing.base,
+                  AppSpacing.base,
+                  116,
+                ),
+                itemCount: users.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: AppSpacing.md),
+                itemBuilder: (context, index) {
+                  final user = users[index];
+                  final isSelf = user.id == currentUserId;
+                  return GlassCard(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.base,
+                      vertical: AppSpacing.md,
+                    ),
                     child: Row(
                       children: [
-                        InitialsAvatar(name: user.name, radius: 22),
+                        InitialsAvatar(
+                          name: user.name,
+                          radius: 22,
+                          soft: false,
+                        ),
                         const SizedBox(width: AppSpacing.md),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                user.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleSmall
-                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      user.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  _UserRoleTag(role: user.role),
+                                ],
                               ),
+                              const SizedBox(height: 2),
                               Text(
                                 user.email,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(color: AppColors.inkMuted),
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: AppColors.inkMuted,
+                                ),
                               ),
-                              const SizedBox(height: AppSpacing.xs),
-                              Wrap(
-                                spacing: AppSpacing.xs,
-                                runSpacing: AppSpacing.xs,
-                                children: [
-                                  _MiniPill(
-                                    label: user.role.label,
-                                    bg: AppColors.primaryContainer,
-                                    fg: AppColors.onPrimaryContainer,
+                              if (user.nimNip != null &&
+                                  user.nimNip!.isNotEmpty)
+                                Text(
+                                  'ID/NIM: ${user.nimNip}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: AppColors.onSurfaceVariant,
+                                    fontWeight: FontWeight.w500,
                                   ),
-                                  _MiniPill(
-                                    label:
-                                        user.isActive ? 'Aktif' : 'Nonaktif',
-                                    bg: user.isActive
-                                        ? AppColors.statusSelesaiBg
-                                        : AppColors.errorContainer,
-                                    fg: user.isActive
-                                        ? AppColors.statusSelesai
-                                        : AppColors.error,
-                                  ),
-                                ],
-                              ),
+                                ),
                             ],
                           ),
                         ),
+                        const SizedBox(width: AppSpacing.sm),
                         Switch(
                           value: user.isActive,
+                          activeTrackColor: AppColors.primary,
                           onChanged: isSelf
                               ? null
                               : (val) => _handleToggleActive(user, val),
                         ),
                       ],
                     ),
-                  ),
-                );
-              }),
-          ],
+                  );
+                },
+              ),
+            ),
+          ),
         );
       },
     );
   }
 
-  Widget _buildCategoriesTab(AsyncValue<List<Category>> categoriesAsync) {
+  Widget _buildCategoriesTab({
+    required AsyncValue<List<Category>> categoriesAsync,
+  }) {
+    final textTheme = Theme.of(context).textTheme;
     return categoriesAsync.when(
       loading: () => const SkeletonLoading(itemCount: 3),
       error: (_, _) => ErrorState(
@@ -489,31 +567,36 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
         onRetry: () => ref.invalidate(categoriesProvider),
       ),
       data: (categories) {
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.base,
-            AppSpacing.sm,
-            AppSpacing.base,
-            AppSpacing.xxl,
-          ),
-          children: [
-            GradientButton(
-              label: 'Tambah Kategori Baru',
-              icon: Icons.add_circle_outline_rounded,
-              onPressed: _openCreateCategoryDialog,
-            ),
-            const SizedBox(height: AppSpacing.base),
-            if (categories.isEmpty)
-              const EmptyState(
-                message: 'Belum ada kategori fasilitas aktif.',
-                icon: Icons.category_outlined,
-              )
-            else
-              ...categories.map(
-                (category) => Padding(
-                  key: ValueKey('cat_${category.id}'),
-                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                  child: GlassCard(
+        if (categories.isEmpty) {
+          return EmptyState(
+            message: 'Belum ada kategori fasilitas aktif.',
+            icon: Icons.category_outlined,
+            actionLabel: 'Tambah Kategori',
+            onAction: _openCreateCategoryDialog,
+          );
+        }
+
+        return RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(categoriesProvider);
+            await ref.read(categoriesProvider.future);
+          },
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: ListView.separated(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.base,
+                  AppSpacing.base,
+                  AppSpacing.base,
+                  116,
+                ),
+                itemCount: categories.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: AppSpacing.md),
+                itemBuilder: (context, index) {
+                  final cat = categories[index];
+                  return GlassCard(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.base,
                       vertical: AppSpacing.md,
@@ -521,80 +604,128 @@ class _UserManagementScreenState extends ConsumerState<UserManagementScreen> {
                     child: Row(
                       children: [
                         Container(
-                          width: 40,
-                          height: 40,
+                          width: 44,
+                          height: 44,
                           decoration: BoxDecoration(
-                            color: AppColors.primaryContainer,
-                            borderRadius:
-                                BorderRadius.circular(AppRadius.medium),
+                            color: AppColors.secondaryContainer,
+                            borderRadius: BorderRadius.circular(AppRadius.medium),
                           ),
                           alignment: Alignment.center,
                           child: const Icon(
                             Icons.category_outlined,
                             size: 20,
-                            color: AppColors.primary,
+                            color: AppColors.onSecondaryContainer,
                           ),
                         ),
                         const SizedBox(width: AppSpacing.md),
                         Expanded(
-                          child: Text(
-                            category.name,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                cat.name,
+                                style: textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.onSurface,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'ID Kategori: #${cat.id}',
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: AppColors.inkMuted,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Arsipkan Kategori',
+                          tooltip: 'Arsipkan kategori',
                           constraints: const BoxConstraints(
                             minWidth: 48,
                             minHeight: 48,
                           ),
-                          onPressed: () => _confirmSoftDeleteCategory(category),
+                          onPressed: () => _confirmSoftDeleteCategory(cat),
                           icon: const Icon(
                             Icons.delete_outline_rounded,
-                            color: AppColors.error,
+                            color: AppColors.inkMuted,
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
-          ],
+            ),
+          ),
         );
       },
     );
   }
 }
 
-class _MiniPill extends StatelessWidget {
-  const _MiniPill({
+class _UnderlineTabButton extends StatelessWidget {
+  const _UnderlineTabButton({
     required this.label,
-    required this.bg,
-    required this.fg,
+    required this.selected,
+    required this.onTap,
   });
 
   final String label;
-  final Color bg;
-  final Color fg;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: 2,
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        height: 48,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: selected ? AppColors.primary : Colors.transparent,
+              width: 2.5,
+            ),
+          ),
+        ),
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: selected ? AppColors.primary : AppColors.inkMuted,
+              ),
+        ),
       ),
+    );
+  }
+}
+
+class _UserRoleTag extends StatelessWidget {
+  const _UserRoleTag({required this.role});
+
+  final Role role;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = switch (role) {
+      Role.admin => (const Color(0xFFF3E8FF), const Color(0xFF7E22CE)),
+      Role.agen => (AppColors.brandIndigoSoft, AppColors.primary),
+      Role.pelapor => (const Color(0xFFE0F2FE), const Color(0xFF0369A1)),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(AppRadius.full),
       ),
       child: Text(
-        label,
+        role.dbValue,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: fg,
+              fontSize: 10,
               fontWeight: FontWeight.w700,
             ),
       ),

@@ -8,8 +8,6 @@ import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/adaptive_scaffold.dart';
 import '../../core/widgets/app_background.dart';
-import '../../core/widgets/app_button.dart';
-import '../../core/widgets/app_top_bar.dart';
 import '../../core/widgets/state_views.dart';
 import '../../core/widgets/status_badge.dart';
 import '../../domain/models/monitoring_stats.dart';
@@ -28,7 +26,7 @@ class MonitoringScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus Aduan (Soft Delete)?'),
+        title: const Text('Arsipkan Aduan?'),
         content: Text(
           'Aduan "${ticket.title}" akan diarsipkan dan tidak tampil lagi di Feed publik. Lanjutkan?',
         ),
@@ -43,14 +41,15 @@ class MonitoringScreen extends ConsumerWidget {
               foregroundColor: AppColors.onError,
             ),
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Ya, Hapus'),
+            child: const Text('Ya, Arsipkan'),
           ),
         ],
       ),
     );
     if (confirmed != true || !context.mounted) return;
 
-    final ok = await ref.read(adminProvider.notifier).softDeleteTicket(ticket.id);
+    final ok =
+        await ref.read(adminProvider.notifier).softDeleteTicket(ticket.id);
     if (!context.mounted) return;
     if (ok) {
       ScaffoldMessenger.of(context)
@@ -81,377 +80,406 @@ class MonitoringScreen extends ConsumerWidget {
       currentRoute: AppRoutes.monitoring,
       role: session.role,
       onNavigate: (route) => context.go(route),
-      appBar: AppTopBar(
-        title: 'Monitoring Admin',
-        subtitle: 'Statistik agregat & pengelolaan sistem',
-        actions: [
-          IconButton(
-            tooltip: 'Manajemen Akun & Kategori',
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            onPressed: () => context.go(AppRoutes.userManagement),
-            icon: const Icon(
-              Icons.manage_accounts_outlined,
-              color: AppColors.primary,
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(monitoringStatsProvider);
+            ref.invalidate(adminActiveTicketsProvider);
+            await ref.read(monitoringStatsProvider.future);
+          },
+          child: statsAsync.when(
+            loading: () => const SkeletonLoading(itemCount: 4),
+            error: (_, _) => ErrorState(
+              message: 'Gagal memuat statistik monitoring.',
+              onRetry: () => ref.invalidate(monitoringStatsProvider),
             ),
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(monitoringStatsProvider);
-          ref.invalidate(adminActiveTicketsProvider);
-          await ref.read(monitoringStatsProvider.future);
-        },
-        child: statsAsync.when(
-          loading: () => const SkeletonLoading(itemCount: 4),
-          error: (_, _) => ErrorState(
-            message: 'Gagal memuat statistik monitoring.',
-            onRetry: () => ref.invalidate(monitoringStatsProvider),
-          ),
-          data: (stats) {
-            final activeTickets = ticketsAsync.value ?? const <Ticket>[];
-            final locationCounts = _aggregateByBuilding(activeTickets);
+            data: (stats) {
+              final activeTickets = ticketsAsync.value ?? const <Ticket>[];
+              final priorityTickets = [...activeTickets]
+                ..sort((a, b) => b.supportCount.compareTo(a.supportCount));
+              final topPriority = priorityTickets.take(3).toList();
+              final resolvedCount = stats.selesaiCount + stats.ditutupCount;
+              final completionPct = stats.totalTickets == 0
+                  ? 0
+                  : ((resolvedCount / stats.totalTickets) * 100).round();
 
-            return SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.base,
-                AppSpacing.base,
-                AppSpacing.base,
-                112,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 960),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Pure Monitoring Info Banner
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryContainer,
-                          borderRadius: BorderRadius.circular(AppRadius.medium),
-                          border: Border.all(color: AppColors.hairline),
+              return SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.base,
+                  AppSpacing.md,
+                  AppSpacing.base,
+                  116,
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 840),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Statistik',
+                          style: textTheme.headlineLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.onSurface,
+                          ),
                         ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Pantau data operasional sarana & prasarana kampus',
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: AppColors.inkMuted,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.base),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.secondaryContainer
+                                .withValues(alpha: 0.7),
+                            borderRadius: BorderRadius.circular(AppRadius.full),
+                            border: Border.all(
+                              color: AppColors.secondary.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.sync_rounded,
+                                size: 16,
+                                color: AppColors.onSecondaryContainer,
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  'Tersinkron: Baru saja • ${stats.totalTickets} entitas lokal aman',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.labelMedium?.copyWith(
+                                    color: AppColors.onSecondaryContainer,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Ringkasan Statistik',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.onSurface,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.tertiary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Update Real-time',
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: AppColors.tertiary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _KpiStatCard(
+                                icon: Icons.confirmation_number_outlined,
+                                iconColor: AppColors.onSecondaryContainer,
+                                iconBackground: AppColors.secondaryContainer,
+                                badgeLabel: '+${stats.baruCount} Baru',
+                                badgeColor: AppColors.successText,
+                                badgeBackground: AppColors.statusSelesaiBg,
+                                value: '${stats.totalTickets}',
+                                label: 'Total Aduan Masuk',
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: _KpiStatCard(
+                                icon: Icons.engineering_outlined,
+                                iconColor: AppColors.primary,
+                                iconBackground: AppColors.brandIndigoSoft,
+                                badgeLabel: 'Aktif',
+                                badgeColor: AppColors.primary,
+                                badgeBackground: AppColors.brandIndigoSoft,
+                                value: '${stats.diprosesCount}',
+                                label: 'Sedang Diproses Agen',
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _KpiStatCard(
+                                icon: Icons.check_circle_outline_rounded,
+                                iconColor: AppColors.successText,
+                                iconBackground: AppColors.statusSelesaiBg,
+                                badgeLabel: '$completionPct%',
+                                badgeColor: AppColors.successText,
+                                badgeBackground: AppColors.statusSelesaiBg,
+                                value: '$resolvedCount',
+                                label: 'Berhasil Selesai ✓',
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: _KpiStatCard(
+                                icon: Icons.groups_outlined,
+                                iconColor: AppColors.supportOrangeText,
+                                iconBackground: AppColors.supportOrangeSoft,
+                                badgeLabel: 'SOLIDARITAS',
+                                badgeColor: AppColors.supportOrangeText,
+                                badgeBackground: AppColors.supportOrangeSoft,
+                                value: '${stats.totalSupports}',
+                                label: 'Civitas Terdampak',
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        _CategoryDistributionCard(stats: stats),
+                        const SizedBox(height: AppSpacing.lg),
+                        Row(
                           children: [
                             const Icon(
-                              Icons.analytics_outlined,
+                              Icons.warning_amber_rounded,
                               size: 20,
-                              color: AppColors.primary,
+                              color: AppColors.statusDiproses,
                             ),
                             const SizedBox(width: AppSpacing.sm),
                             Expanded(
                               child: Text(
-                                'Dashboard Pure Monitoring: pantau progres aduan, distribusi kategori/lokasi, serta kelola akun & kategori. Agen mengambil tugas secara mandiri (Self-Claim).',
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: AppColors.onPrimaryContainer,
+                                'Prioritas Dukungan Terbanyak',
+                                style: textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.onSurface,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.secondaryContainer,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.full),
+                              ),
+                              child: Text(
+                                '${topPriority.length} Prioritas',
+                                style: textTheme.labelSmall?.copyWith(
+                                  color: AppColors.onSecondaryContainer,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(height: AppSpacing.base),
-
-                      // Top KPI Summary Card
-                      _OverviewSummaryCard(stats: stats),
-                      const SizedBox(height: AppSpacing.base),
-
-                      // 4 Status Breakdown Grid
-                      _StatusBreakdownGrid(stats: stats),
-                      const SizedBox(height: AppSpacing.base),
-
-                      // Management Shortcut CTA
-                      AppButton(
-                        label: 'Kelola Akun & Kategori',
-                        icon: Icons.manage_accounts_outlined,
-                        onPressed: () => context.go(AppRoutes.userManagement),
-                      ),
-                      const SizedBox(height: AppSpacing.base),
-
-                      // Distribution by Category & Building (2 columns on wide screens)
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final isWide = constraints.maxWidth >= 720;
-                          final categoryCard = _CategoryDistributionCard(
-                            stats: stats,
-                          );
-                          final locationCard = _LocationDistributionCard(
-                            locationCounts: locationCounts,
-                            totalTickets: stats.totalTickets,
-                          );
-
-                          if (isWide) {
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(child: categoryCard),
-                                const SizedBox(width: AppSpacing.base),
-                                Expanded(child: locationCard),
-                              ],
-                            );
-                          }
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                        const SizedBox(height: AppSpacing.md),
+                        if (topPriority.isEmpty)
+                          GlassCard(
+                            child: Text(
+                              'Belum ada aduan aktif.',
+                              style: textTheme.bodySmall?.copyWith(
+                                color: AppColors.inkMuted,
+                              ),
+                            ),
+                          )
+                        else
+                          Column(
                             children: [
-                              categoryCard,
-                              const SizedBox(height: AppSpacing.base),
-                              locationCard,
+                              for (var i = 0; i < topPriority.length; i++) ...[
+                                _PriorityTicketCard(
+                                  ticket: topPriority[i],
+                                  onOpenDetail: () => context.push(
+                                    AppRoutes.ticketDetailPath(
+                                      topPriority[i].id,
+                                    ),
+                                  ),
+                                  onSoftDelete: () => _confirmSoftDelete(
+                                    context,
+                                    ref,
+                                    topPriority[i],
+                                  ),
+                                ),
+                                if (i != topPriority.length - 1)
+                                  const SizedBox(height: AppSpacing.md),
+                              ],
                             ],
-                          );
-                        },
-                      ),
-                      const SizedBox(height: AppSpacing.base),
-
-                      // Moderation List (Soft Delete)
-                      _ModerationTicketsCard(
-                        tickets: activeTickets.take(8).toList(),
-                        onOpenDetail: (ticket) => context.go(
-                          AppRoutes.ticketDetailPath(ticket.id),
+                          ),
+                        const SizedBox(height: AppSpacing.lg),
+                        GlassCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Aksi Master Data & Sistem',
+                                style: textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.onSurface,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Konfigurasi operasional dan manajemen data',
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: AppColors.inkMuted,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              _MasterActionTile(
+                                icon: Icons.category_outlined,
+                                iconColor: AppColors.onSecondaryContainer,
+                                iconBackground: AppColors.secondaryContainer,
+                                label: 'Kelola Kategori',
+                                onTap: () => context.go(
+                                  '${AppRoutes.userManagement}?tab=categories',
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              _MasterActionTile(
+                                icon: Icons.manage_accounts_outlined,
+                                iconColor: AppColors.primary,
+                                iconBackground: AppColors.brandIndigoSoft,
+                                label: 'Kelola Akun Agen & Teknisi',
+                                onTap: () =>
+                                    context.go(AppRoutes.userManagement),
+                              ),
+                            ],
+                          ),
                         ),
-                        onSoftDelete: (ticket) =>
-                            _confirmSoftDelete(context, ref, ticket),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
   }
-
-  List<MapEntry<String, int>> _aggregateByBuilding(List<Ticket> tickets) {
-    final map = <String, int>{};
-    for (final t in tickets) {
-      final key = t.locationBuilding.trim();
-      if (key.isEmpty) continue;
-      map[key] = (map[key] ?? 0) + 1;
-    }
-    final entries = map.entries.toList()
-      ..sort((a, b) {
-        final cmp = b.value.compareTo(a.value);
-        return cmp != 0 ? cmp : a.key.compareTo(b.key);
-      });
-    return entries.take(5).toList();
-  }
 }
 
-class _OverviewSummaryCard extends StatelessWidget {
-  const _OverviewSummaryCard({required this.stats});
+class _KpiStatCard extends StatelessWidget {
+  const _KpiStatCard({
+    required this.icon,
+    required this.iconColor,
+    required this.iconBackground,
+    required this.badgeLabel,
+    required this.badgeColor,
+    required this.badgeBackground,
+    required this.value,
+    required this.label,
+  });
 
-  final MonitoringStats stats;
+  final IconData icon;
+  final Color iconColor;
+  final Color iconBackground;
+  final String badgeLabel;
+  final Color badgeColor;
+  final Color badgeBackground;
+  final String value;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final resolvedCount = stats.selesaiCount + stats.ditutupCount;
-    final completionRate =
-        stats.totalTickets == 0 ? 0.0 : resolvedCount / stats.totalTickets;
-    final percentLabel = '${(completionRate * 100).round()}%';
-
     return GlassCard(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.all(AppSpacing.base),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Total Aduan Aktif',
-                      style: textTheme.labelLarge?.copyWith(
-                        color: AppColors.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      '${stats.totalTickets}',
-                      style: textTheme.displayMedium?.copyWith(
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
-                  color: AppColors.supportRoseContainer,
-                  borderRadius: BorderRadius.circular(AppRadius.large),
-                  border: Border.all(color: AppColors.supportRoseBorder),
+                  color: iconBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.medium),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.favorite_rounded,
-                          size: 16,
-                          color: AppColors.supportRose,
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Text(
-                          '${stats.totalSupports}',
-                          style: textTheme.titleLarge?.copyWith(
-                            color: AppColors.supportRoseText,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
+                alignment: Alignment.center,
+                child: Icon(icon, size: 19, color: iconColor),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
                     ),
-                    Text(
-                      'Total Dukungan',
+                    decoration: BoxDecoration(
+                      color: badgeBackground,
+                      borderRadius: BorderRadius.circular(AppRadius.full),
+                    ),
+                    child: Text(
+                      badgeLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: textTheme.labelSmall?.copyWith(
-                        color: AppColors.supportRoseText,
+                        color: badgeColor,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.base),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Tingkat Penyelesaian ($resolvedCount/${stats.totalTickets})',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.onSurfaceVariant,
                   ),
                 ),
               ),
-              Text(
-                percentLabel,
-                style: textTheme.labelLarge?.copyWith(
-                  color: AppColors.statusSelesai,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.full),
-            child: LinearProgressIndicator(
-              value: completionRate,
-              minHeight: 8,
-              backgroundColor: AppColors.surfaceVariant,
-              color: AppColors.tertiary,
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            value,
+            style: textTheme.displayMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: AppColors.onSurface,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.bodySmall?.copyWith(
+              color: AppColors.onSurfaceVariant,
             ),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _StatusBreakdownGrid extends StatelessWidget {
-  const _StatusBreakdownGrid({required this.stats});
-
-  final MonitoringStats stats;
-
-  @override
-  Widget build(BuildContext context) {
-    final items = [
-      (
-        label: 'Baru',
-        count: stats.baruCount,
-        bg: AppColors.statusBaruBg,
-        fg: AppColors.statusBaru,
-        icon: Icons.fiber_new_rounded,
-      ),
-      (
-        label: 'Diproses',
-        count: stats.diprosesCount,
-        bg: AppColors.statusDiprosesBg,
-        fg: AppColors.statusDiproses,
-        icon: Icons.build_circle_outlined,
-      ),
-      (
-        label: '✓ Selesai',
-        count: stats.selesaiCount,
-        bg: AppColors.statusSelesaiBg,
-        fg: AppColors.statusSelesai,
-        icon: Icons.check_circle_outline_rounded,
-      ),
-      (
-        label: 'Ditutup',
-        count: stats.ditutupCount,
-        bg: AppColors.statusDitutupBg,
-        fg: AppColors.statusDitutup,
-        icon: Icons.archive_outlined,
-      ),
-    ];
-
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: items.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: AppSpacing.md,
-        crossAxisSpacing: AppSpacing.md,
-        mainAxisExtent: 116,
-      ),
-      itemBuilder: (context, index) {
-        final item = items[index];
-        return GlassCard(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: item.bg,
-                      borderRadius: BorderRadius.circular(AppRadius.small),
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(item.icon, size: 17, color: item.fg),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      item.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            color: AppColors.onSurfaceVariant,
-                          ),
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                '${item.count} aduan',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: item.fg,
-                      fontWeight: FontWeight.w800,
-                    ),
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 }
@@ -461,252 +489,336 @@ class _CategoryDistributionCard extends StatelessWidget {
 
   final MonitoringStats stats;
 
+  static const _segmentColors = [
+    Color(0xFF0EA5E9),
+    Color(0xFFF59E0B),
+    Color(0xFF4F46E5),
+    Color(0xFF10B981),
+    Color(0xFF64748B),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final total = stats.totalTickets;
+    final entries = [...stats.byCategory]
+      ..sort((a, b) => b.count.compareTo(a.count));
+    final total = stats.totalTickets == 0 ? 1 : stats.totalTickets;
 
     return GlassCard(
-      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Distribusi Per Kategori',
-            style: textTheme.titleLarge?.copyWith(color: AppColors.onSurface),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          if (stats.byCategory.isEmpty)
-            Text(
-              'Belum ada kategori aktif.',
-              style: textTheme.bodyMedium?.copyWith(color: AppColors.inkMuted),
-            )
-          else
-            ...stats.byCategory.map((cat) {
-              final ratio = total == 0 ? 0.0 : cat.count / total;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            cat.categoryName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.onSurface,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Text(
-                          '${cat.count} aduan',
-                          style: textTheme.labelMedium?.copyWith(
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      'Distribusi Kategori Masalah',
+                      style: textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.onSurface,
+                      ),
                     ),
-                    const SizedBox(height: AppSpacing.xs),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.full),
-                      child: LinearProgressIndicator(
-                        value: ratio,
-                        minHeight: 7,
-                        backgroundColor: AppColors.surfaceVariant,
-                        color: AppColors.primary,
+                    const SizedBox(height: 2),
+                    Text(
+                      'Beban kerja pemeliharaan sarana & prasarana',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.inkMuted,
                       ),
                     ),
                   ],
                 ),
-              );
-            }),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: const BoxDecoration(
+                  color: AppColors.secondaryContainer,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: const Icon(
+                  Icons.pie_chart_outline_rounded,
+                  size: 19,
+                  color: AppColors.onSecondaryContainer,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.base),
+          if (entries.isEmpty)
+            Text(
+              'Belum ada data kategori.',
+              style: textTheme.bodySmall?.copyWith(color: AppColors.inkMuted),
+            )
+          else ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.full),
+              child: SizedBox(
+                width: double.infinity,
+                height: 8,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < entries.length; i++)
+                      if (entries[i].count > 0)
+                        Expanded(
+                          flex: entries[i].count,
+                          child: ColoredBox(
+                            color: _segmentColors[i % _segmentColors.length],
+                          ),
+                        ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.base),
+            for (var i = 0; i < entries.length; i++) ...[
+              Padding(
+                padding: EdgeInsets.only(
+                  bottom: i == entries.length - 1 ? 0 : AppSpacing.sm,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: _segmentColors[i % _segmentColors.length],
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        entries[i].categoryName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: AppColors.onSurface,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      '${((entries[i].count / total) * 100).round()}%',
+                      style: textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.onSurface,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '(${entries[i].count} tiket)',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.inkMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
         ],
       ),
     );
   }
 }
 
-class _LocationDistributionCard extends StatelessWidget {
-  const _LocationDistributionCard({
-    required this.locationCounts,
-    required this.totalTickets,
-  });
-
-  final List<MapEntry<String, int>> locationCounts;
-  final int totalTickets;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return GlassCard(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Lokasi Gedung Terbanyak',
-            style: textTheme.titleLarge?.copyWith(color: AppColors.onSurface),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          if (locationCounts.isEmpty)
-            Text(
-              'Belum ada data lokasi aduan.',
-              style: textTheme.bodyMedium?.copyWith(color: AppColors.inkMuted),
-            )
-          else
-            ...locationCounts.map((entry) {
-              final ratio = totalTickets == 0 ? 0.0 : entry.value / totalTickets;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.apartment_rounded,
-                          size: 16,
-                          color: AppColors.onSecondaryContainer,
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Expanded(
-                          child: Text(
-                            entry.key,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.onSurface,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Text(
-                          '${entry.value} aduan',
-                          style: textTheme.labelMedium?.copyWith(
-                            color: AppColors.onSecondaryContainer,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.full),
-                      child: LinearProgressIndicator(
-                        value: ratio,
-                        minHeight: 7,
-                        backgroundColor: AppColors.surfaceVariant,
-                        color: AppColors.secondary,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
-        ],
-      ),
-    );
-  }
-}
-
-class _ModerationTicketsCard extends StatelessWidget {
-  const _ModerationTicketsCard({
-    required this.tickets,
+class _PriorityTicketCard extends StatelessWidget {
+  const _PriorityTicketCard({
+    required this.ticket,
     required this.onOpenDetail,
     required this.onSoftDelete,
   });
 
-  final List<Ticket> tickets;
-  final ValueChanged<Ticket> onOpenDetail;
-  final ValueChanged<Ticket> onSoftDelete;
+  final Ticket ticket;
+  final VoidCallback onOpenDetail;
+  final VoidCallback onSoftDelete;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final actorText =
+        (ticket.agentName != null && ticket.agentName!.trim().isNotEmpty)
+            ? 'Teknisi: ${ticket.agentName}'
+            : 'Pelapor: ${ticket.reporterName}';
 
     return GlassCard(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      onTap: onOpenDetail,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Moderasi Aduan Terbaru',
-            style: textTheme.titleLarge?.copyWith(color: AppColors.onSurface),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Hapus (soft-delete) aduan duplikat atau tidak sesuai kebijakan kampus.',
-            style: textTheme.bodySmall?.copyWith(
-              color: AppColors.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          if (tickets.isEmpty)
-            Text(
-              'Tidak ada aduan aktif untuk dimoderasi.',
-              style: textTheme.bodyMedium?.copyWith(color: AppColors.inkMuted),
-            )
-          else
-            ...tickets.map(
-              (ticket) => Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: Material(
-                  color: AppColors.surfaceContainerLow,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.medium),
-                    side: const BorderSide(color: AppColors.hairline),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: ListTile(
-                    onTap: () => onOpenDetail(ticket),
-                    title: Text(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    StatusBadge(status: ticket.status),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
                       ticket.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      ticket.formattedLocation,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleSmall?.copyWith(
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.inkMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Container(
+                width: 68,
+                height: 68,
+                decoration: BoxDecoration(
+                  color: AppColors.supportOrangeSoft,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.supportOrange.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      '${ticket.supportCount}',
+                      style: textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.supportOrangeText,
+                        height: 1.1,
+                      ),
+                    ),
+                    Text(
+                      'DUKUNGAN',
+                      style: textTheme.labelSmall?.copyWith(
+                        fontSize: 8.5,
                         fontWeight: FontWeight.w700,
+                        color: AppColors.supportOrangeText,
                       ),
                     ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: AppSpacing.xs),
-                      child: Wrap(
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.xs,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          StatusBadge(status: ticket.status),
-                          Text(
-                            ticket.categoryName,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: AppColors.inkMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    trailing: IconButton(
-                      tooltip: 'Hapus Aduan',
-                      constraints: const BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
-                      ),
-                      onPressed: () => onSoftDelete(ticket),
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        color: AppColors.error,
-                      ),
-                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+            child: Divider(height: 1, color: AppColors.hairline),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  actorText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: AppColors.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
-            ),
+              TextButton(
+                onPressed: onOpenDetail,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(48, 36),
+                ),
+                child: const Text(
+                  'Cek Progres →',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Arsipkan aduan',
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                onPressed: onSoftDelete,
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  size: 18,
+                  color: AppColors.inkMuted,
+                ),
+              ),
+            ],
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _MasterActionTile extends StatelessWidget {
+  const _MasterActionTile({
+    required this.icon,
+    required this.iconColor,
+    required this.iconBackground,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final Color iconBackground;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(AppRadius.large),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.md,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: iconBackground,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Icon(icon, size: 19, color: iconColor),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.onSurface,
+                      ),
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.inkMuted,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

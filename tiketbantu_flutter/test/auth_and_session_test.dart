@@ -264,7 +264,7 @@ void main() {
       await tester.tap(find.text('Masuk'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Feed Aduan'), findsWidgets);
+      expect(find.text('Feed Aduan Terkini'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());
