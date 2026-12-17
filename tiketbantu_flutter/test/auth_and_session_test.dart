@@ -108,6 +108,10 @@ void main() {
       expect(AppValidators.optionalNimNip('123'), isNotNull);
       expect(AppValidators.optionalNimNip('H1D024099'), isNull);
 
+      expect(AppValidators.requiredNimNip(''), isNotNull);
+      expect(AppValidators.requiredNimNip('123'), isNotNull);
+      expect(AppValidators.requiredNimNip('H1D024099'), isNull);
+
       expect(AppValidators.email(''), isNotNull);
       expect(AppValidators.email('bukan-email'), isNotNull);
       expect(AppValidators.email('syafa@kampus.ac.id'), isNull);
@@ -234,11 +238,11 @@ void main() {
 
       // Enter valid Agen credentials directly in the form
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Email Kampus'),
+        find.byKey(const Key('login_email_field')),
         'agus.agen@kampus.ac.id',
       );
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Kata Sandi'),
+        find.byKey(const Key('login_password_field')),
         'hash_agen_1',
       );
       await tester.pumpAndSettle();
@@ -304,32 +308,37 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(RegisterScreen), findsOneWidget);
-      expect(find.text('Daftar Akun Pelapor'), findsOneWidget);
+      expect(find.text('Daftar Akun Baru'), findsOneWidget);
 
-      // Fill registration fields
+      // Submit empty register form -> all 4 required fields validate
+      await tester.ensureVisible(find.text('Daftar Akun'));
+      await tester.tap(find.text('Daftar Akun'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nama lengkap wajib diisi.'), findsOneWidget);
+      expect(find.text('NIM / NIP wajib diisi.'), findsOneWidget);
+      expect(find.text('Email wajib diisi.'), findsOneWidget);
+      expect(find.text('Kata sandi wajib diisi.'), findsOneWidget);
+
+      // Fill the 4 registration fields (without confirm password)
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Nama Lengkap'),
+        find.byKey(const Key('register_name_field')),
         'Syafa Azzahra',
       );
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'NIM / NIP (Opsional)'),
+        find.byKey(const Key('register_nim_field')),
         'H1D024077',
       );
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Email Kampus'),
+        find.byKey(const Key('register_email_field')),
         'syafa.azzahra@kampus.ac.id',
       );
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Kata Sandi'),
-        'rahasia123',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Konfirmasi Kata Sandi'),
+        find.byKey(const Key('register_password_field')),
         'rahasia123',
       );
 
-      await tester.ensureVisible(find.text('Daftar Sekarang'));
-      await tester.tap(find.text('Daftar Sekarang'));
+      await tester.ensureVisible(find.text('Daftar Akun'));
+      await tester.tap(find.text('Daftar Akun'));
       await tester.pumpAndSettle();
 
       // Auto-redirected back to LoginScreen with email prefilled

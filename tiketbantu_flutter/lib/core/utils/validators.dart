@@ -29,6 +29,20 @@ class AppValidators {
     return null;
   }
 
+  static String? requiredNimNip(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return 'NIM / NIP wajib diisi.';
+    }
+    if (trimmed.length < 5) {
+      return 'NIM / NIP minimal 5 karakter.';
+    }
+    if (trimmed.length > 30) {
+      return 'NIM / NIP maksimal 30 karakter.';
+    }
+    return null;
+  }
+
   static String? email(String? value) {
     final trimmed = value?.trim() ?? '';
     if (trimmed.isEmpty) {

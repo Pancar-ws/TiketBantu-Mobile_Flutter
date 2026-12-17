@@ -4,12 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_shapes.dart';
-import '../../core/theme/app_spacing.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/app_background.dart';
-import '../../core/widgets/app_button.dart';
-import '../../core/widgets/app_text_field.dart';
+import 'auth_form_widgets.dart';
 import 'auth_notifier.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -25,8 +22,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _nimNipController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
   bool _submittedOnce = false;
+
+  bool get _isFormReady =>
+      _nameController.text.trim().isNotEmpty &&
+      _nimNipController.text.trim().isNotEmpty &&
+      _emailController.text.trim().isNotEmpty &&
+      _passwordController.text.length >= 6;
 
   @override
   void dispose() {
@@ -34,8 +36,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _nimNipController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
-    _confirmPasswordController.dispose();
     super.dispose();
+  }
+
+  void _onFieldChanged(String _) {
+    ref.read(authProvider.notifier).clearError();
+    setState(() {});
   }
 
   Future<void> _handleRegister() async {
@@ -85,7 +91,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
-    final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -95,98 +100,27 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             builder: (context, constraints) {
               return SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.base,
-                  vertical: AppSpacing.base,
+                  horizontal: 22,
+                  vertical: 28,
                 ),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    minHeight: constraints.maxHeight - (AppSpacing.base * 2),
+                    minHeight: (constraints.maxHeight - 56).clamp(0, double.infinity),
                   ),
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 460),
+                      constraints: const BoxConstraints(maxWidth: 420),
                       child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Row(
-                            children: [
-                              Material(
-                                color: AppColors.surface,
-                                shape: const CircleBorder(
-                                  side: BorderSide(color: AppColors.hairline),
-                                ),
-                                child: IconButton(
-                                  tooltip: 'Kembali ke halaman masuk',
-                                  constraints: const BoxConstraints(
-                                    minWidth: 48,
-                                    minHeight: 48,
-                                  ),
-                                  onPressed: authState.isLoading
-                                      ? null
-                                      : _goBackToLogin,
-                                  icon: const Icon(
-                                    Icons.arrow_back_rounded,
-                                    color: AppColors.onSurface,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.md),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Daftar Akun Pelapor',
-                                      style: textTheme.headlineMedium?.copyWith(
-                                        color: AppColors.onSurface,
-                                      ),
-                                    ),
-                                    Text(
-                                      'Khusus mahasiswa, dosen, & civitas akademika',
-                                      style: textTheme.bodySmall?.copyWith(
-                                        color: AppColors.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
+                          const AuthHeader(
+                            title: 'Daftar Akun Baru',
+                            subtitle:
+                                'Bergabung bersama ribuan mahasiswa dalam transparansi kampus',
                           ),
-                          const SizedBox(height: AppSpacing.base),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                              vertical: AppSpacing.sm,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryContainer,
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.medium,
-                              ),
-                              border: Border.all(color: AppColors.hairline),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.info_outline_rounded,
-                                  size: 18,
-                                  color: AppColors.primary,
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Expanded(
-                                  child: Text(
-                                    'Pendaftaran mandiri otomatis memiliki peran Pelapor. Akun Agen & Admin dibuat oleh Admin Sarpras.',
-                                    style: textTheme.bodySmall?.copyWith(
-                                      color: AppColors.onPrimaryContainer,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.base),
-                          GlassCard(
-                            padding: const EdgeInsets.all(AppSpacing.lg),
+                          const SizedBox(height: 28),
+                          AuthFormCard(
                             child: Form(
                               key: _formKey,
                               autovalidateMode: _submittedOnce
@@ -196,115 +130,64 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   if (authState.errorMessage != null) ...[
-                                    Container(
-                                      padding:
-                                          const EdgeInsets.all(AppSpacing.md),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.errorContainer,
-                                        borderRadius: BorderRadius.circular(
-                                          AppRadius.medium,
-                                        ),
-                                        border: Border.all(
-                                          color: AppColors.error.withValues(
-                                            alpha: 0.35,
-                                          ),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          const Icon(
-                                            Icons.error_outline_rounded,
-                                            size: 20,
-                                            color: AppColors.error,
-                                          ),
-                                          const SizedBox(width: AppSpacing.sm),
-                                          Expanded(
-                                            child: Text(
-                                              authState.errorMessage!,
-                                              style: textTheme.bodyMedium
-                                                  ?.copyWith(
-                                                color:
-                                                    AppColors.onErrorContainer,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                    AuthErrorBanner(
+                                      message: authState.errorMessage!,
                                     ),
-                                    const SizedBox(height: AppSpacing.base),
+                                    const SizedBox(height: 18),
                                   ],
-                                  AppTextField(
+                                  AuthLabeledField(
+                                    fieldKey: const Key('register_name_field'),
                                     controller: _nameController,
                                     label: 'Nama Lengkap',
-                                    hintText: 'Masukkan nama lengkap',
+                                    hintText: 'Nama lengkap',
+                                    prefixIcon: Icons.person_outline_rounded,
                                     textInputAction: TextInputAction.next,
                                     enabled: !authState.isLoading,
-                                    prefixIcon: const Icon(
-                                      Icons.person_outline_rounded,
-                                      color: AppColors.inkMuted,
-                                    ),
-                                    onChanged: (_) => ref
-                                        .read(authProvider.notifier)
-                                        .clearError(),
+                                    onChanged: _onFieldChanged,
                                     validator: AppValidators.requiredName,
                                   ),
-                                  const SizedBox(height: AppSpacing.base),
-                                  AppTextField(
+                                  const SizedBox(height: 18),
+                                  AuthLabeledField(
+                                    fieldKey: const Key('register_nim_field'),
                                     controller: _nimNipController,
-                                    label: 'NIM / NIP (Opsional)',
-                                    hintText: 'Contoh: H1D024001',
+                                    label: 'Nomor Induk Mahasiswa (NIM / NIP)',
+                                    hintText: 'NIM atau NIP',
+                                    prefixIcon: Icons.badge_outlined,
                                     textInputAction: TextInputAction.next,
                                     enabled: !authState.isLoading,
-                                    prefixIcon: const Icon(
-                                      Icons.badge_outlined,
-                                      color: AppColors.inkMuted,
-                                    ),
-                                    validator: AppValidators.optionalNimNip,
+                                    onChanged: _onFieldChanged,
+                                    validator: AppValidators.requiredNimNip,
                                   ),
-                                  const SizedBox(height: AppSpacing.base),
-                                  AppTextField(
+                                  const SizedBox(height: 18),
+                                  AuthLabeledField(
+                                    fieldKey: const Key('register_email_field'),
                                     controller: _emailController,
                                     label: 'Email Kampus',
-                                    hintText: 'nama@kampus.ac.id',
+                                    hintText: 'nama@unsoed.ac.id',
+                                    prefixIcon: Icons.mail_outline_rounded,
                                     keyboardType: TextInputType.emailAddress,
                                     textInputAction: TextInputAction.next,
                                     enabled: !authState.isLoading,
-                                    prefixIcon: const Icon(
-                                      Icons.email_outlined,
-                                      color: AppColors.inkMuted,
-                                    ),
-                                    onChanged: (_) => ref
-                                        .read(authProvider.notifier)
-                                        .clearError(),
+                                    onChanged: _onFieldChanged,
                                     validator: AppValidators.email,
                                   ),
-                                  const SizedBox(height: AppSpacing.base),
-                                  AppPasswordField(
+                                  const SizedBox(height: 18),
+                                  AuthLabeledPasswordField(
+                                    fieldKey:
+                                        const Key('register_password_field'),
                                     controller: _passwordController,
                                     label: 'Kata Sandi',
                                     hintText: 'Minimal 6 karakter',
-                                    textInputAction: TextInputAction.next,
+                                    textInputAction: TextInputAction.done,
+                                    enabled: !authState.isLoading,
+                                    onChanged: _onFieldChanged,
+                                    onSubmitted: (_) => _handleRegister(),
                                     validator: AppValidators.password,
                                   ),
-                                  const SizedBox(height: AppSpacing.base),
-                                  AppPasswordField(
-                                    controller: _confirmPasswordController,
-                                    label: 'Konfirmasi Kata Sandi',
-                                    hintText: 'Ulangi kata sandi',
-                                    textInputAction: TextInputAction.done,
-                                    onSubmitted: (_) => _handleRegister(),
-                                    validator: (value) =>
-                                        AppValidators.confirmPassword(
-                                      value,
-                                      _passwordController.text,
-                                    ),
-                                  ),
-                                  const SizedBox(height: AppSpacing.xl),
-                                  GradientButton(
-                                    label: 'Daftar Sekarang',
-                                    icon: Icons.person_add_alt_1_rounded,
+                                  const SizedBox(height: 24),
+                                  AuthSubmitButton(
+                                    label: 'Daftar Akun',
+                                    isReady: _isFormReady,
                                     isLoading: authState.isLoading,
                                     onPressed: _handleRegister,
                                   ),
@@ -312,26 +195,37 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                               ),
                             ),
                           ),
-                          const SizedBox(height: AppSpacing.base),
+                          const SizedBox(height: 22),
                           Wrap(
                             alignment: WrapAlignment.center,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
                                 'Sudah punya akun?',
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: AppColors.onSurfaceVariant,
-                                ),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(
+                                      fontSize: 14,
+                                      color: const Color(0xFF334155),
+                                    ),
                               ),
                               TextButton(
                                 style: TextButton.styleFrom(
                                   minimumSize: const Size(48, 48),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
                                   foregroundColor: AppColors.primary,
+                                  textStyle: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                                 onPressed: authState.isLoading
                                     ? null
                                     : _goBackToLogin,
-                                child: const Text('Masuk di sini'),
+                                child: const Text('Masuk Sekarang'),
                               ),
                             ],
                           ),
