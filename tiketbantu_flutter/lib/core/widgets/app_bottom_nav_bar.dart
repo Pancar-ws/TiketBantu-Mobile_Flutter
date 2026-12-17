@@ -23,30 +23,56 @@ class AppNavDestination {
   final bool isPrimaryCreate;
 }
 
-/// Returns navigation destinations authorized for [role] per DESIGN_TiketBantu.md.
 List<AppNavDestination> navDestinationsForRole(Role role) {
   return [
     const AppNavDestination(
       route: AppRoutes.feed,
-      label: 'Feed Aduan',
+      label: 'Beranda',
       icon: Icons.home_outlined,
       selectedIcon: Icons.home_rounded,
     ),
-    if (role != Role.agen)
-      const AppNavDestination(
+    if (role == Role.pelapor) ...const [
+      AppNavDestination(
+        route: '${AppRoutes.myTickets}?tab=owned',
+        label: 'Aduan Saya',
+        icon: Icons.receipt_long_outlined,
+        selectedIcon: Icons.receipt_long_rounded,
+      ),
+      AppNavDestination(
         route: AppRoutes.createTicket,
         label: 'Buat Aduan',
         icon: Icons.add_circle_outline_rounded,
         selectedIcon: Icons.add_circle_rounded,
         isPrimaryCreate: true,
       ),
-    if (role == Role.admin)
+      AppNavDestination(
+        route: '${AppRoutes.myTickets}?tab=supported',
+        label: 'Dukungan',
+        icon: Icons.favorite_border_rounded,
+        selectedIcon: Icons.favorite_rounded,
+      ),
+    ],
+    if (role == Role.agen)
       const AppNavDestination(
+        route: AppRoutes.myTickets,
+        label: 'Tugas Saya',
+        icon: Icons.receipt_long_outlined,
+        selectedIcon: Icons.receipt_long_rounded,
+      ),
+    if (role == Role.admin) ...const [
+      AppNavDestination(
+        route: AppRoutes.userManagement,
+        label: 'Kelola',
+        icon: Icons.tune_outlined,
+        selectedIcon: Icons.tune_rounded,
+      ),
+      AppNavDestination(
         route: AppRoutes.monitoring,
-        label: 'Monitoring',
+        label: 'Statistik',
         icon: Icons.insights_outlined,
         selectedIcon: Icons.insights_rounded,
       ),
+    ],
     const AppNavDestination(
       route: AppRoutes.profile,
       label: 'Profil',
@@ -98,25 +124,13 @@ class AppBottomNavBar extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.navBar),
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                AppColors.surface.withValues(alpha: 0.94),
-                AppColors.brandIndigoSoft.withValues(alpha: 0.90),
-              ],
-            ),
-            border: Border.all(color: AppColors.surface),
+            color: AppColors.surface.withValues(alpha: 0.96),
+            border: Border.all(color: AppColors.hairline),
             boxShadow: [
               BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.14),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-              BoxShadow(
                 color: AppColors.onSurface.withValues(alpha: 0.08),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
@@ -178,7 +192,7 @@ class _BottomNavItemTile extends StatelessWidget {
       selected: selected,
       label: item.label,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 64, minHeight: 48),
+        constraints: const BoxConstraints(minWidth: 52, minHeight: 48),
         child: Material(
           color: Colors.transparent,
           borderRadius: BorderRadius.circular(AppRadius.large),
@@ -188,7 +202,7 @@ class _BottomNavItemTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.large),
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
+                horizontal: 4,
                 vertical: 6,
               ),
               child: Column(
@@ -205,7 +219,7 @@ class _BottomNavItemTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          fontSize: 11,
+                          fontSize: 10.5,
                           fontWeight:
                               selected ? FontWeight.w700 : FontWeight.w500,
                           color: tint,
@@ -250,16 +264,12 @@ class _FloatingCreateButton extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: AppColors.ctaGradient,
-            ),
+            color: AppColors.primary,
             boxShadow: [
               BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.34),
-                blurRadius: 14,
-                offset: const Offset(0, 5),
+                color: AppColors.primary.withValues(alpha: 0.24),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
               ),
             ],
           ),

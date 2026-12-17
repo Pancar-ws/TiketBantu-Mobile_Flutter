@@ -4,9 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/constants/role.dart';
 import '../../core/router/app_router.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
-import '../../core/widgets/app_background.dart';
+import '../../core/widgets/adaptive_scaffold.dart';
 import '../../core/widgets/app_top_bar.dart';
 import '../../core/widgets/filter_pill.dart';
 import '../../core/widgets/state_views.dart';
@@ -100,23 +99,39 @@ class _MyTicketsScreenState extends ConsumerState<MyTicketsScreen> {
     final isAgent = session.role == Role.agen;
     final ticketsAsync = ref.watch(myTicketsListProvider);
 
-    // Ensure Admin doesn't get stuck on supported tab
     final effectiveTab =
         (session.role == Role.admin && _activeTab == MyTicketsTab.supported)
             ? MyTicketsTab.owned
             : _activeTab;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
+    final currentRoute = isAgent
+        ? AppRoutes.myTickets
+        : effectiveTab == MyTicketsTab.supported
+            ? '${AppRoutes.myTickets}?tab=supported'
+            : '${AppRoutes.myTickets}?tab=owned';
+
+    final title = isAgent
+        ? 'Tugas Saya'
+        : effectiveTab == MyTicketsTab.supported
+            ? 'Aduan yang Didukung'
+            : 'Aduan Saya';
+
+    final subtitle = isAgent
+        ? 'Daftar aduan yang Anda tangani'
+        : effectiveTab == MyTicketsTab.supported
+            ? 'Daftar aduan fasilitas kampus yang Anda dukung'
+            : 'Pantau status aduan fasilitas yang Anda kirim';
+
+    return AdaptiveScaffold(
+      currentRoute: currentRoute,
+      role: session.role,
+      onNavigate: (route) => context.go(route),
       appBar: AppTopBar(
-        title: isAgent ? 'Tugas Saya' : 'Aduan Saya',
-        subtitle: isAgent
-            ? 'Daftar aduan yang Anda tangani & dukung'
-            : 'Riwayat aduan Anda & yang Anda dukung',
-        onBackPressed: () => context.go(AppRoutes.profile),
+        title: title,
+        subtitle: subtitle,
+        showBackButton: false,
       ),
-      body: AppBackground(
-        child: Column(
+      body: Column(
           children: [
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -133,7 +148,7 @@ class _MyTicketsScreenState extends ConsumerState<MyTicketsScreen> {
                     onTap: () =>
                         setState(() => _activeTab = MyTicketsTab.owned),
                   ),
-                  if (session.role != Role.admin) ...[
+                  if (session.role == Role.pelapor) ...[
                     const SizedBox(width: AppSpacing.sm),
                     FilterPill(
                       label: 'Saya Dukung',
@@ -205,7 +220,7 @@ class _MyTicketsScreenState extends ConsumerState<MyTicketsScreen> {
                             AppSpacing.base,
                             AppSpacing.sm,
                             AppSpacing.base,
-                            AppSpacing.xxl,
+                            116,
                           ),
                           itemCount: filtered.length,
                           itemBuilder: (context, index) {
@@ -219,9 +234,10 @@ class _MyTicketsScreenState extends ConsumerState<MyTicketsScreen> {
                                 ticket: ticket,
                                 currentUserId: session.userId,
                                 isAdmin: session.role == Role.admin,
+                                isAgent: isAgent,
                                 isSupportLoading:
                                     _togglingIds.contains(ticket.id),
-                                onTap: () => context.go(
+                                onTap: () => context.push(
                                   AppRoutes.ticketDetailPath(ticket.id),
                                 ),
                                 onToggleSupport: () =>
@@ -238,8 +254,7 @@ class _MyTicketsScreenState extends ConsumerState<MyTicketsScreen> {
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 
   String _emptyMessage({

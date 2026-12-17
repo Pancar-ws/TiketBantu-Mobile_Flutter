@@ -166,7 +166,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.userManagement,
         name: 'userManagement',
-        builder: (context, state) => const UserManagementScreen(),
+        builder: (context, state) => UserManagementScreen(
+          initialShowCategories:
+              state.uri.queryParameters['tab'] == 'categories',
+        ),
       ),
     ],
     errorBuilder: (context, state) => Scaffold(

@@ -47,17 +47,19 @@ class UserStatsCard extends StatelessWidget {
             onTap: onSentTap,
           ),
         ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: _StatTileCard(
-            icon: Icons.favorite_border_rounded,
-            title: 'Didukung',
-            countLabel: '$supportedCount aduan',
-            iconColor: AppColors.supportRose,
-            iconBackground: AppColors.supportRoseContainer,
-            onTap: onSupportedTap,
+        if (!isAgent) ...[
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: _StatTileCard(
+              icon: Icons.favorite_border_rounded,
+              title: 'Didukung',
+              countLabel: '$supportedCount aduan',
+              iconColor: AppColors.supportRose,
+              iconBackground: AppColors.supportRoseContainer,
+              onTap: onSupportedTap,
+            ),
           ),
-        ),
+        ],
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: _StatTileCard(
@@ -96,29 +98,31 @@ class _StatTileCard extends StatelessWidget {
     final theme = Theme.of(context);
     return GlassCard(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.md,
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.md + 2,
       ),
       onTap: onTap,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            width: 36,
-            height: 36,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
               color: iconBackground,
               borderRadius: BorderRadius.circular(AppRadius.medium),
             ),
             alignment: Alignment.center,
-            child: Icon(icon, size: 18, color: iconColor),
+            child: Icon(icon, size: 20, color: iconColor),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.sm + 2),
           Text(
             title,
             maxLines: 1,
+            textAlign: TextAlign.center,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelLarge?.copyWith(
+            style: theme.textTheme.labelMedium?.copyWith(
               fontWeight: FontWeight.w700,
               color: AppColors.onSurface,
             ),
@@ -127,6 +131,7 @@ class _StatTileCard extends StatelessWidget {
           Text(
             countLabel,
             maxLines: 1,
+            textAlign: TextAlign.center,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(
               color: AppColors.inkMuted,
@@ -323,7 +328,8 @@ class LogoutCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GlassCard(
       padding: EdgeInsets.zero,
-      borderColor: AppColors.errorContainer,
+      backgroundColor: AppColors.supportRoseContainer,
+      borderColor: AppColors.supportRoseBorder,
       onTap: () => _confirmLogout(context),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),
@@ -333,34 +339,20 @@ class LogoutCard extends StatelessWidget {
             vertical: AppSpacing.md,
           ),
           child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: const BoxDecoration(
-                  color: AppColors.errorContainer,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.logout_rounded,
-                  size: 20,
-                  color: AppColors.error,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Text(
-                  'Keluar Akun',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: AppColors.error,
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-              ),
               const Icon(
-                Icons.chevron_right_rounded,
+                Icons.logout_rounded,
+                size: 20,
                 color: AppColors.error,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                'Keluar Akun',
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: AppColors.error,
+                      fontWeight: FontWeight.w700,
+                    ),
               ),
             ],
           ),
