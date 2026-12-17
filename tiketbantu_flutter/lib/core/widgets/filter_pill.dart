@@ -37,20 +37,8 @@ class FilterPill extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: radius,
-              gradient: selected
-                  ? const LinearGradient(colors: AppColors.filterGradient)
-                  : null,
-              color: selected ? null : AppColors.surface,
+              color: selected ? AppColors.primary : AppColors.surface,
               border: selected ? null : Border.all(color: AppColors.hairline),
-              boxShadow: selected
-                  ? [
-                      BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.22),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ]
-                  : null,
             ),
             child: Material(
               color: Colors.transparent,

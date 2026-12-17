@@ -5,7 +5,6 @@ import '../theme/app_shapes.dart';
 import '../theme/app_spacing.dart';
 import 'tag_chip.dart';
 
-/// "Pantau Aduan" Campus Glass gradient summary card for dashboards.
 class HeroSummaryCard extends StatelessWidget {
   const HeroSummaryCard({
     super.key,
@@ -28,21 +27,8 @@ class HeroSummaryCard extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: AppColors.heroGradient,
-        ),
-        border: Border.all(
-          color: AppColors.outline.withValues(alpha: 0.7),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        color: AppColors.heroSurface,
+        border: Border.all(color: AppColors.heroBorder),
       ),
       child: Material(
         color: Colors.transparent,
@@ -64,8 +50,8 @@ class HeroSummaryCard extends StatelessWidget {
                     Container(
                       width: 34,
                       height: 34,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.12),
+                      decoration: const BoxDecoration(
+                        color: AppColors.brandIndigoSoft,
                         shape: BoxShape.circle,
                       ),
                       alignment: Alignment.center,
@@ -99,10 +85,9 @@ class HeroSummaryCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
-                    TagChip(
+                    const TagChip(
                       label: 'REAL-TIME',
-                      backgroundColor:
-                          AppColors.primary.withValues(alpha: 0.12),
+                      backgroundColor: AppColors.brandIndigoSoft,
                       foregroundColor: AppColors.primary,
                     ),
                   ],
@@ -121,7 +106,7 @@ class HeroSummaryCard extends StatelessWidget {
                       const VerticalDivider(
                         width: 1,
                         thickness: 1,
-                        color: AppColors.outlineVariant,
+                        color: AppColors.hairline,
                       ),
                       Expanded(
                         child: _StatColumn(
@@ -133,7 +118,7 @@ class HeroSummaryCard extends StatelessWidget {
                       const VerticalDivider(
                         width: 1,
                         thickness: 1,
-                        color: AppColors.outlineVariant,
+                        color: AppColors.hairline,
                       ),
                       Expanded(
                         child: _StatColumn(

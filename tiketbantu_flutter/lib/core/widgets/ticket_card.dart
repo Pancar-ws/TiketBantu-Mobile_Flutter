@@ -150,6 +150,7 @@ class TicketCard extends StatelessWidget {
     required this.onTap,
     required this.onToggleSupport,
     this.isSupportLoading = false,
+    this.isAgent = false,
   });
 
   final Ticket ticket;
@@ -158,6 +159,7 @@ class TicketCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onToggleSupport;
   final bool isSupportLoading;
+  final bool isAgent;
 
   static const double _footerHeight = 72.0;
 
@@ -178,9 +180,9 @@ class TicketCard extends StatelessWidget {
         shape: stubShape,
         shadows: [
           BoxShadow(
-            color: AppColors.onSurface.withValues(alpha: 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
+            color: AppColors.onSurface.withValues(alpha: 0.035),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -204,7 +206,6 @@ class TicketCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Top Metadata Row: Ticket Code + Relative Time + Status Pill
                     Row(
                       children: [
                         Text(_ticketCode, style: AppTypography.ticketCode),
@@ -225,49 +226,16 @@ class TicketCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: AppSpacing.md),
-
-                    // Reporter row
-                    Row(
-                      children: [
-                        InitialsAvatar(name: ticket.reporterName, radius: 13),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Text(
-                            ticket.reporterName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: AppColors.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-
-                    // Title & Description
                     Text(
                       ticket.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                         color: AppColors.onSurface,
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      ticket.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-
-                    // Category & Location Pills
+                    const SizedBox(height: AppSpacing.sm),
                     Wrap(
                       spacing: AppSpacing.sm,
                       runSpacing: AppSpacing.xs,
@@ -281,8 +249,16 @@ class TicketCard extends StatelessWidget {
                         ),
                       ],
                     ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      ticket.description,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                    ),
 
-                    // Optional Photo Preview with Campus Glass label pill
                     if (ticket.imageUrl != null &&
                         ticket.imageUrl!.isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.md),
@@ -321,7 +297,8 @@ class TicketCard extends StatelessWidget {
                                   vertical: 5,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.surface.withValues(alpha: 0.92),
+                                  color:
+                                      AppColors.surface.withValues(alpha: 0.92),
                                   borderRadius:
                                       BorderRadius.circular(AppRadius.full),
                                 ),
@@ -336,7 +313,8 @@ class TicketCard extends StatelessWidget {
                                     const SizedBox(width: 6),
                                     Text(
                                       'Foto Bukti Lapangan',
-                                      style: theme.textTheme.labelSmall?.copyWith(
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
                                         color: AppColors.onSurface,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -349,14 +327,85 @@ class TicketCard extends StatelessWidget {
                         ),
                       ),
                     ],
+
+                    if (ticket.agentName != null &&
+                        ticket.agentName!.trim().isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(AppRadius.large),
+                          border: Border.all(color: AppColors.hairline),
+                        ),
+                        child: Row(
+                          children: [
+                            InitialsAvatar(
+                              name: ticket.agentName!,
+                              radius: 17,
+                              soft: false,
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    ticket.agentName!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.onSurface,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Teknisi Sarpras Kampus',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: AppColors.inkMuted,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.full),
+                                border: Border.all(
+                                  color: AppColors.onSecondaryContainer
+                                      .withValues(alpha: 0.45),
+                                ),
+                              ),
+                              child: Text(
+                                isCompleted ? 'Tuntas' : 'Ditangani',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: AppColors.onSecondaryContainer,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
 
-              // Dotted Tear-Line Divider aligned with the side notches
               const _DottedTearLine(),
-
-              // Footer Action Row
               SizedBox(
                 height: _footerHeight,
                 child: Padding(
@@ -364,33 +413,133 @@ class TicketCard extends StatelessWidget {
                     horizontal: AppSpacing.base,
                   ),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Flexible(
-                        child: !isAdmin
-                            ? MostLikedButton(
-                                supportCount: ticket.supportCount,
-                                isSupported: ticket.isSupportedByMe,
-                                isDisabled: isOwnTicket || isCompleted,
-                                isLoading: isSupportLoading,
-                                onPressed: onToggleSupport,
-                              )
-                            : TagChip(
-                                label: '${ticket.supportCount} Dukungan',
-                                icon: Icons.favorite_border_rounded,
-                                backgroundColor: AppColors.surfaceContainerLow,
-                                foregroundColor: AppColors.onSurfaceVariant,
-                                borderColor: AppColors.hairline,
-                              ),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: _DetailActionPill(
+                            label: isAgent ? 'Detail Tugas' : 'Detail Aduan',
+                            onTap: onTap,
+                          ),
+                        ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       _CommentCountPill(count: ticket.commentCount),
+                      const SizedBox(width: AppSpacing.sm),
+                      if (!isAdmin && !isAgent)
+                        MostLikedButton(
+                          supportCount: ticket.supportCount,
+                          isSupported: ticket.isSupportedByMe,
+                          isDisabled: isOwnTicket || isCompleted,
+                          isLoading: isSupportLoading,
+                          compact: true,
+                          onPressed: onToggleSupport,
+                        )
+                      else
+                        _InfoSupportPill(count: ticket.supportCount),
                     ],
                   ),
                 ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailActionPill extends StatelessWidget {
+  const _DetailActionPill({
+    required this.label,
+    required this.onTap,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.full),
+        side: const BorderSide(color: AppColors.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md + 2,
+            vertical: AppSpacing.sm,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.visibility_outlined,
+                size: 17,
+                color: AppColors.onSecondaryContainer,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: AppColors.onSurface,
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoSupportPill extends StatelessWidget {
+  const _InfoSupportPill({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: '$count dukungan',
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(AppRadius.full),
+          border: Border.all(color: AppColors.hairline),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.favorite_border_rounded,
+              size: 16,
+              color: AppColors.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              '$count',
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: AppColors.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ],
         ),
       ),
     );

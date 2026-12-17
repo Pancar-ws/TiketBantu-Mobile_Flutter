@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/constants/role.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_spacing.dart';
-import '../../core/widgets/app_bottom_nav_bar.dart';
+import '../../core/widgets/adaptive_scaffold.dart';
+import '../../core/widgets/app_top_bar.dart';
+import '../../core/widgets/hero_summary_card.dart';
 import '../../core/widgets/state_views.dart';
 import '../../core/widgets/ticket_card.dart';
-import '../../domain/models/feed_query.dart';
 import '../../providers.dart';
 import 'feed_filter_notifier.dart';
 import 'feed_notifier.dart';
@@ -23,7 +25,6 @@ class FeedScreen extends ConsumerStatefulWidget {
 }
 
 class _FeedScreenState extends ConsumerState<FeedScreen> {
-  final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _scrollController = ScrollController();
   final _searchController = TextEditingController();
 
@@ -61,6 +62,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   }
 
   Future<void> _handleRefresh() async {
+    ref.invalidate(monitoringStatsProvider);
     await ref.read(feedProvider.notifier).refresh();
     if (_scrollController.hasClients) {
       _scrollController.jumpTo(0);
@@ -70,6 +72,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   Future<void> _handleToggleSupport(int ticketId) async {
     try {
       await ref.read(feedProvider.notifier).toggleSupport(ticketId);
+      ref.invalidate(monitoringStatsProvider);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -78,205 +81,295 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     }
   }
 
+  void _openFilterSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.extraLarge),
+        ),
+      ),
+      builder: (sheetContext) => DraggableScrollableSheet(
+        initialChildSize: 0.68,
+        minChildSize: 0.45,
+        maxChildSize: 0.9,
+        expand: false,
+        builder: (_, _) => SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              const SizedBox(height: AppSpacing.sm),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.outline,
+                  borderRadius: BorderRadius.circular(AppRadius.full),
+                ),
+              ),
+              Expanded(
+                child: FilterPanel(
+                  onResetSearch: () => _searchController.clear(),
+                  showCloseButton: true,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
     final query = ref.watch(feedFilterProvider);
     final feedAsync = ref.watch(feedProvider);
-    final usersAsync = ref.watch(allUsersProvider);
+    final statsAsync = ref.watch(monitoringStatsProvider);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 840;
+    return AdaptiveScaffold(
+      currentRoute: AppRoutes.feed,
+      role: session.role,
+      onNavigate: (route) => GoRouter.maybeOf(context)?.go(route),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= 840;
 
-        return Scaffold(
-          key: _scaffoldKey,
-          appBar: AppBar(
-            title: const Text('Feed Aduan'),
-            actions: [
-              // Role switcher menu for testing/demoing all 3 roles
-              usersAsync.when(
-                data: (users) => PopupMenuButton<int>(
-                  tooltip: 'Ganti Akun / Role (${session.role.label})',
-                  onSelected: (userId) async {
-                    final selected = users.firstWhere((u) => u.id == userId);
-                    await ref.read(sessionProvider.notifier).switchUser(selected);
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Masuk sebagai ${selected.name} (${selected.role.label})',
-                        ),
-                      ),
-                    );
-                  },
-                  itemBuilder: (_) => users
-                      .map(
-                        (u) => PopupMenuItem<int>(
-                          value: u.id,
-                          child: Row(
-                            children: [
-                              Icon(
-                                u.id == session.userId
-                                    ? Icons.check_circle_rounded
-                                    : Icons.person_outline_rounded,
-                                size: 18,
-                                color: u.id == session.userId
-                                    ? AppColors.primary
-                                    : AppColors.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              Expanded(
-                                child: Text('${u.name} (${u.role.label})'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                    ),
-                    child: Chip(
-                      avatar: const Icon(Icons.person_rounded, size: 16),
-                      label: Text(session.role.label),
-                      visualDensity: VisualDensity.compact,
+          final feedBody = SafeArea(
+            bottom: false,
+            child: RefreshIndicator(
+              onRefresh: _handleRefresh,
+              child: CustomScrollView(
+                controller: _scrollController,
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: UserGreetingHeader(
+                      userName: session.userName,
+                      role: session.role,
+                      onAvatarTap: () =>
+                          GoRouter.maybeOf(context)?.go(AppRoutes.profile),
                     ),
                   ),
-                ),
-                loading: () => const SizedBox.shrink(),
-                error: (_, _) => const SizedBox.shrink(),
-              ),
-              if (isWide) ...[
-                for (final dest in navDestinationsForRole(session.role))
-                  if (dest.route != AppRoutes.feed)
-                    IconButton(
-                      tooltip: dest.label,
-                      onPressed: () =>
-                          GoRouter.maybeOf(context)?.go(dest.route),
-                      icon: Icon(dest.icon),
-                    ),
-              ],
-              if (!isWide)
-                IconButton(
-                  tooltip: 'Buka filter',
-                  onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
-                  icon: Badge(
-                    isLabelVisible: query.activeFilterCount > 0,
-                    label: Text('${query.activeFilterCount}'),
-                    child: const Icon(Icons.filter_list_rounded),
-                  ),
-                ),
-            ],
-          ),
-          extendBody: !isWide,
-          bottomNavigationBar: isWide
-              ? null
-              : AppBottomNavBar(
-                  currentRoute: AppRoutes.feed,
-                  role: session.role,
-                  onNavigate: (route) => GoRouter.maybeOf(context)?.go(route),
-                ),
-          endDrawer: isWide
-              ? null
-              : FilterDrawer(onResetSearch: () => _searchController.clear()),
-          body: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  children: [
-                    // Search & Quick Sort Header
-                    Container(
-                      color: AppColors.surface,
+                  SliverToBoxAdapter(
+                    child: Padding(
                       padding: const EdgeInsets.fromLTRB(
                         AppSpacing.base,
                         AppSpacing.sm,
                         AppSpacing.base,
+                        AppSpacing.sm,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _searchController,
+                              textInputAction: TextInputAction.search,
+                              onChanged: (value) {
+                                setState(() {});
+                                ref
+                                    .read(feedFilterProvider.notifier)
+                                    .setSearchText(value);
+                              },
+                              decoration: InputDecoration(
+                                hintText: 'Cari aduan fasilitas, lab, kelas...',
+                                filled: true,
+                                fillColor: AppColors.surface,
+                                prefixIcon: const Icon(
+                                  Icons.search_rounded,
+                                  color: AppColors.inkMuted,
+                                ),
+                                suffixIcon: (_searchController.text.isNotEmpty ||
+                                        query.searchText.isNotEmpty)
+                                    ? IconButton(
+                                        tooltip: 'Hapus pencarian',
+                                        onPressed: _clearSearch,
+                                        icon: const Icon(
+                                          Icons.clear_rounded,
+                                          color: AppColors.inkMuted,
+                                        ),
+                                      )
+                                    : null,
+                                border: OutlineInputBorder(
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.card),
+                                  borderSide: const BorderSide(
+                                    color: AppColors.hairline,
+                                  ),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.card),
+                                  borderSide: const BorderSide(
+                                    color: AppColors.hairline,
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.card),
+                                  borderSide: const BorderSide(
+                                    color: AppColors.primary,
+                                    width: 1.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (!isWide) ...[
+                            const SizedBox(width: AppSpacing.md),
+                            _FilterTriggerButton(
+                              activeCount: query.activeFilterCount,
+                              onTap: _openFilterSheet,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (query.hasActiveFilters)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.base,
+                          0,
+                          AppSpacing.base,
+                          AppSpacing.sm,
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.brandIndigoSoft,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.full),
+                                border: Border.all(
+                                  color:
+                                      AppColors.primary.withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.tune_rounded,
+                                    size: 14,
+                                    color: AppColors.primary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Filter • ${query.activeFilterCount > 0 ? query.activeFilterCount : 1} aktif',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: AppColors.primary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            TextButton(
+                              onPressed: () {
+                                ref
+                                    .read(feedFilterProvider.notifier)
+                                    .resetFilters();
+                                _searchController.clear();
+                              },
+                              child: const Text(
+                                'Reset',
+                                style: TextStyle(color: AppColors.error),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.base,
+                        AppSpacing.xs,
+                        AppSpacing.base,
+                        AppSpacing.base,
+                      ),
+                      child: statsAsync.when(
+                        data: (stats) => HeroSummaryCard(
+                          openCount: stats.baruCount + stats.diprosesCount,
+                          affectedCount: stats.totalSupports,
+                          doneCount: stats.selesaiCount + stats.ditutupCount,
+                          onTap: session.role == Role.admin
+                              ? () => GoRouter.maybeOf(context)
+                                  ?.go(AppRoutes.monitoring)
+                              : null,
+                        ),
+                        loading: () => const HeroSummaryCard(
+                          openCount: 0,
+                          affectedCount: 0,
+                          doneCount: 0,
+                        ),
+                        error: (_, _) => const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.base,
+                        0,
+                        AppSpacing.base,
                         AppSpacing.md,
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Row(
                         children: [
-                          SearchBar(
-                            controller: _searchController,
-                            hintText: 'Cari judul atau deskripsi aduan...',
-                            leading: const Icon(Icons.search_rounded),
-                            elevation: const WidgetStatePropertyAll(0),
-                            backgroundColor: const WidgetStatePropertyAll(
-                              AppColors.surfaceContainerLow,
-                            ),
-                            side: const WidgetStatePropertyAll(
-                              BorderSide(color: AppColors.outlineVariant),
-                            ),
-                            trailing: [
-                              if (_searchController.text.isNotEmpty ||
-                                  query.searchText.isNotEmpty)
-                                IconButton(
-                                  tooltip: 'Hapus pencarian',
-                                  onPressed: _clearSearch,
-                                  icon: const Icon(Icons.clear_rounded),
-                                ),
-                            ],
-                            onChanged: (value) {
-                              setState(() {});
-                              ref
-                                  .read(feedFilterProvider.notifier)
-                                  .setSearchText(value);
-                            },
+                          const Icon(
+                            Icons.rss_feed_rounded,
+                            size: 20,
+                            color: AppColors.primary,
                           ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Row(
-                            children: [
-                              ChoiceChip(
-                                label: const Text('Terbaru'),
-                                selected:
-                                    query.sortMode == FeedSortMode.newest,
-                                onSelected: (_) => ref
-                                    .read(feedFilterProvider.notifier)
-                                    .setSortMode(FeedSortMode.newest),
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              ChoiceChip(
-                                label: const Text('Most Liked'),
-                                selected:
-                                    query.sortMode == FeedSortMode.mostLiked,
-                                onSelected: (_) => ref
-                                    .read(feedFilterProvider.notifier)
-                                    .setSortMode(FeedSortMode.mostLiked),
-                              ),
-                              const Spacer(),
-                              feedAsync.maybeWhen(
-                                data: (data) => Text(
-                                  '${data.totalCount} aduan',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(
-                                        color: AppColors.onSurfaceVariant,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                ),
-                                orElse: () => const SizedBox.shrink(),
-                              ),
-                            ],
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              'Feed Aduan Terkini',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleLarge
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.onSurface,
+                                  ),
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    const Divider(height: 1, color: AppColors.outlineVariant),
-
-                    // Feed List
-                    Expanded(
-                      child: feedAsync.when(
-                        loading: () => const SkeletonLoading(),
-                        error: (error, _) => ErrorState(
+                  ),
+                  ...feedAsync.when(
+                    loading: () => const [
+                      SliverToBoxAdapter(child: SkeletonLoading()),
+                    ],
+                    error: (error, _) => [
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: ErrorState(
                           message: 'Gagal memuat daftar aduan.',
                           onRetry: _handleRefresh,
                         ),
-                        data: (feedState) {
-                          if (feedState.items.isEmpty) {
-                            return EmptyState(
+                      ),
+                    ],
+                    data: (feedState) {
+                      if (feedState.items.isEmpty) {
+                        return [
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: EmptyState(
                               message: query.hasActiveFilters
                                   ? 'Tidak ada aduan yang cocok.'
                                   : 'Belum ada aduan.',
@@ -294,112 +387,167 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                                       _searchController.clear();
                                     }
                                   : null,
-                            );
-                          }
-
-                          final firstCompletedIndex = feedState.items
-                              .indexWhere((t) => t.status.isCompleted);
-
-                          return RefreshIndicator(
-                            onRefresh: _handleRefresh,
-                            child: ListView.builder(
-                              controller: _scrollController,
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding: const EdgeInsets.all(AppSpacing.base),
-                              itemCount: feedState.items.length + 1,
-                              itemBuilder: (context, index) {
-                                if (index == feedState.items.length) {
-                                  if (feedState.isLoadingMore) {
-                                    return const Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        vertical: AppSpacing.base,
-                                      ),
-                                      child: Center(
-                                        child: CircularProgressIndicator(),
-                                      ),
-                                    );
-                                  }
-                                  if (!feedState.hasMore) {
-                                    return Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: AppSpacing.base,
-                                      ),
-                                      child: Center(
-                                        child: Text(
-                                          'Semua aduan telah ditampilkan.',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall
-                                              ?.copyWith(
-                                                color:
-                                                    AppColors.onSurfaceVariant,
-                                              ),
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                  return const SizedBox(height: AppSpacing.xl);
-                                }
-
-                                final ticket = feedState.items[index];
-                                final isFirstCompleted =
-                                    index == firstCompletedIndex;
-
-                                return Column(
-                                  key: ValueKey(ticket.id),
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (isFirstCompleted) ...[
-                                      if (index > 0)
-                                        const SizedBox(height: AppSpacing.sm),
-                                      const _CompletedSectionHeader(),
-                                      const SizedBox(height: AppSpacing.sm),
-                                    ],
-                                    TicketCard(
-                                      ticket: ticket,
-                                      currentUserId: session.userId,
-                                      isAdmin: session.role.dbValue == 'ADMIN',
-                                      isSupportLoading: feedState
-                                          .togglingTicketIds
-                                          .contains(ticket.id),
-                                      onTap: () =>
-                                          context.push('/ticket/${ticket.id}'),
-                                      onToggleSupport: () =>
-                                          _handleToggleSupport(ticket.id),
-                                    ),
-                                    const SizedBox(height: AppSpacing.md),
-                                  ],
-                                );
-                              },
                             ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+                          ),
+                        ];
+                      }
 
-              // Persistent right sidebar on >= 840px screens (FR-3.4.3)
-              if (isWide) ...[
-                const VerticalDivider(
-                  width: 1,
-                  color: AppColors.outlineVariant,
-                ),
-                SizedBox(
-                  width: 300,
-                  child: Material(
-                    color: AppColors.surface,
-                    child: FilterPanel(
-                      onResetSearch: () => _searchController.clear(),
-                    ),
+                      final firstCompletedIndex = feedState.items
+                          .indexWhere((t) => t.status.isCompleted);
+
+                      return [
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.base,
+                            0,
+                            AppSpacing.base,
+                            116,
+                          ),
+                          sliver: SliverList.builder(
+                            itemCount: feedState.items.length + 1,
+                            itemBuilder: (context, index) {
+                              if (index == feedState.items.length) {
+                                if (feedState.isLoadingMore) {
+                                  return const Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      vertical: AppSpacing.base,
+                                    ),
+                                    child: Center(
+                                      child: CircularProgressIndicator(),
+                                    ),
+                                  );
+                                }
+                                if (!feedState.hasMore) {
+                                  return Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: AppSpacing.base,
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        'Semua aduan telah ditampilkan.',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color: AppColors.inkMuted,
+                                            ),
+                                      ),
+                                    ),
+                                  );
+                                }
+                                return const SizedBox(height: AppSpacing.xl);
+                              }
+
+                              final ticket = feedState.items[index];
+                              final isFirstCompleted =
+                                  index == firstCompletedIndex;
+
+                              return Column(
+                                key: ValueKey(ticket.id),
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (isFirstCompleted) ...[
+                                    if (index > 0)
+                                      const SizedBox(height: AppSpacing.sm),
+                                    const _CompletedSectionHeader(),
+                                    const SizedBox(height: AppSpacing.sm),
+                                  ],
+                                  TicketCard(
+                                    ticket: ticket,
+                                    currentUserId: session.userId,
+                                    isAdmin: session.role == Role.admin,
+                                    isAgent: session.role == Role.agen,
+                                    isSupportLoading: feedState
+                                        .togglingTicketIds
+                                        .contains(ticket.id),
+                                    onTap: () => context.push(
+                                      AppRoutes.ticketDetailPath(ticket.id),
+                                    ),
+                                    onToggleSupport: () =>
+                                        _handleToggleSupport(ticket.id),
+                                  ),
+                                  const SizedBox(height: AppSpacing.md),
+                                ],
+                              );
+                            },
+                          ),
+                        ),
+                      ];
+                    },
+                  ),
+                ],
+              ),
+            ),
+          );
+
+          if (!isWide) return feedBody;
+
+          return Row(
+            children: [
+              Expanded(child: feedBody),
+              const VerticalDivider(
+                width: 1,
+                color: AppColors.hairline,
+              ),
+              SizedBox(
+                width: 300,
+                child: Material(
+                  color: AppColors.surface,
+                  child: FilterPanel(
+                    onResetSearch: () => _searchController.clear(),
                   ),
                 ),
-              ],
+              ),
             ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _FilterTriggerButton extends StatelessWidget {
+  const _FilterTriggerButton({
+    required this.activeCount,
+    required this.onTap,
+  });
+
+  final int activeCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasActive = activeCount > 0;
+    return Tooltip(
+      message: 'Filter Aduan',
+      child: Material(
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.large),
+          side: BorderSide(
+            color: hasActive ? AppColors.primary : AppColors.hairline,
+            width: hasActive ? 1.5 : 1,
           ),
-        );
-      },
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 52,
+            height: 52,
+            child: Center(
+              child: Badge(
+                isLabelVisible: hasActive,
+                label: Text('$activeCount'),
+                child: Icon(
+                  Icons.tune_rounded,
+                  color: hasActive ? AppColors.primary : AppColors.inkMuted,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -416,10 +564,10 @@ class _CompletedSectionHeader extends StatelessWidget {
         vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: AppColors.tertiaryContainer.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(AppRadius.small),
+        color: AppColors.statusSelesaiBg,
+        borderRadius: BorderRadius.circular(AppRadius.medium),
         border: Border.all(
-          color: AppColors.statusSelesai.withValues(alpha: 0.35),
+          color: AppColors.statusSelesai.withValues(alpha: 0.3),
         ),
       ),
       child: Row(
@@ -427,13 +575,13 @@ class _CompletedSectionHeader extends StatelessWidget {
           const Icon(
             Icons.check_circle_rounded,
             size: 18,
-            color: Color(0xFF047857),
+            color: AppColors.statusSelesai,
           ),
           const SizedBox(width: AppSpacing.sm),
           Text(
             '✓ Selesai & Ditutup',
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: const Color(0xFF064E3B),
+                  color: AppColors.onTertiaryContainer,
                   fontWeight: FontWeight.w700,
                 ),
           ),

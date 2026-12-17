@@ -589,8 +589,7 @@ class _TicketDetailContent extends StatelessWidget {
               const Divider(height: 1, color: AppColors.hairline),
               const SizedBox(height: AppSpacing.md),
 
-              // Support Action (FR-3.5.4, FR-3.5.5)
-              if (!isAdmin) ...[
+              if (!isAdmin && !isAgent) ...[
                 Wrap(
                   spacing: AppSpacing.sm,
                   runSpacing: AppSpacing.sm,

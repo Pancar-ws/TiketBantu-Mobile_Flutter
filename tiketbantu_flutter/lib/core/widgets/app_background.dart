@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_shapes.dart';
 
-/// Clean Campus Glass screen backdrop with a subtle top-to-bottom wash.
 class AppBackground extends StatelessWidget {
   const AppBackground({
     super.key,
@@ -14,20 +13,13 @@ class AppBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment(0, 0.4),
-          colors: AppColors.backgroundWash,
-        ),
-      ),
+    return ColoredBox(
+      color: AppColors.background,
       child: child,
     );
   }
 }
 
-/// Translucent white-glass card with soft ambient shadow and crisp hairline border.
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
@@ -57,9 +49,9 @@ class GlassCard extends StatelessWidget {
         border: Border.all(color: borderColor),
         boxShadow: [
           BoxShadow(
-            color: AppColors.onSurface.withValues(alpha: 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
+            color: AppColors.onSurface.withValues(alpha: 0.035),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),

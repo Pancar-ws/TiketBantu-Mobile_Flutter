@@ -14,6 +14,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     required this.title,
     this.subtitle,
     this.onBackPressed,
+    this.showBackButton,
     this.actions = const [],
     this.backgroundColor = AppColors.background,
   });
@@ -21,6 +22,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final String? subtitle;
   final VoidCallback? onBackPressed;
+  final bool? showBackButton;
   final List<Widget> actions;
   final Color backgroundColor;
 
@@ -30,7 +32,8 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final canPop = onBackPressed != null || Navigator.of(context).canPop();
+    final canPop = showBackButton ??
+        (onBackPressed != null || Navigator.of(context).canPop());
 
     return Material(
       color: backgroundColor,
@@ -199,15 +202,8 @@ class UserGreetingHeader extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: AppColors.ctaGradient),
+                  color: AppColors.primary,
                   borderRadius: BorderRadius.circular(AppRadius.medium),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.22),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
                 ),
                 alignment: Alignment.center,
                 child: const Icon(
