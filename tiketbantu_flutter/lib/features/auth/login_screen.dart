@@ -123,9 +123,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           const AuthHeader(
-                            title: 'Masuk Akun',
+                            title: 'TiketBantu Mobile',
                             subtitle:
-                                'Masuk untuk melaporkan dan memantau fasilitas kampus',
+                                'Sistem Transparansi Fasilitas & Sarpras Kampus',
                           ),
                           const SizedBox(height: 28),
                           AuthFormCard(
@@ -169,7 +169,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   ),
                                   const SizedBox(height: 24),
                                   AuthSubmitButton(
-                                    label: 'Masuk',
+                                    label: 'Masuk ke Akun',
                                     isReady: _isFormReady,
                                     isLoading: authState.isLoading,
                                     onPressed: _handleLogin,
@@ -184,7 +184,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
-                                'Belum punya akun?',
+                                'Belum memiliki akun?',
                                 style: Theme.of(context)
                                     .textTheme
                                     .bodyMedium

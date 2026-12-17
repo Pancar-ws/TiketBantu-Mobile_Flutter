@@ -5,7 +5,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_shapes.dart';
 import '../theme/app_spacing.dart';
 
-/// Pastel Campus Glass status pill with accessible icon + text label.
+/// Pastel Campus Glass status pill matching the TiketBantu reference UI.
 class StatusBadge extends StatelessWidget {
   const StatusBadge({
     super.key,
@@ -16,29 +16,29 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (Color bg, Color fg, IconData icon, String text) = switch (status) {
+    final (Color bg, Color border, Color fg, String text) = switch (status) {
       TicketStatus.baru => (
-          AppColors.statusBaruBg,
-          AppColors.statusBaru,
-          Icons.fiber_new_rounded,
+          const Color(0xFFE0F2FE),
+          const Color(0xFF7DD3FC),
+          const Color(0xFF0369A1),
           'Baru',
         ),
       TicketStatus.diproses => (
-          AppColors.statusDiprosesBg,
-          AppColors.statusDiproses,
-          Icons.sync_rounded,
+          const Color(0xFFFEF3C7),
+          const Color(0xFFFCD34D),
+          const Color(0xFFB45309),
           'Diproses',
         ),
       TicketStatus.selesai => (
-          AppColors.statusSelesaiBg,
-          AppColors.statusSelesai,
-          Icons.check_circle_rounded,
+          const Color(0xFFDCFCE7),
+          const Color(0xFF6EE7B7),
+          const Color(0xFF047857),
           '✓ Selesai',
         ),
       TicketStatus.ditutup => (
-          AppColors.statusDitutupBg,
-          AppColors.statusDitutup,
-          Icons.lock_outline_rounded,
+          const Color(0xFFF1F5F9),
+          const Color(0xFFCBD5E1),
+          const Color(0xFF475569),
           'Ditutup',
         ),
     };
@@ -53,20 +53,16 @@ class StatusBadge extends StatelessWidget {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(AppRadius.full),
+          border: Border.all(color: border, width: 1),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 13, color: fg),
-            const SizedBox(width: AppSpacing.xs),
-            Text(
-              text,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: fg,
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-          ],
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w700,
+              ),
         ),
       ),
     );

@@ -5,23 +5,28 @@ import '../../core/constants/role.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_shapes.dart';
 import '../../core/theme/app_spacing.dart';
-import '../../core/utils/date_formatter.dart';
 import '../../core/widgets/initials_avatar.dart';
 import '../../core/widgets/state_views.dart';
 import '../../domain/models/comment.dart';
 import 'comment_notifier.dart';
 
+/// Thread Penanganan list + lifecycle-managed comment polling.
+///
+/// Set [showInlineInput] to false when pairing with [StickyCommentBar] in
+/// `Scaffold.bottomNavigationBar` on mobile layouts.
 class CommentSection extends ConsumerStatefulWidget {
   const CommentSection({
     super.key,
     required this.ticketId,
     required this.isTicketClosed,
     this.scrollController,
+    this.showInlineInput = true,
   });
 
   final int ticketId;
   final bool isTicketClosed;
   final ScrollController? scrollController;
+  final bool showInlineInput;
 
   @override
   ConsumerState<CommentSection> createState() => _CommentSectionState();
@@ -29,9 +34,7 @@ class CommentSection extends ConsumerStatefulWidget {
 
 class _CommentSectionState extends ConsumerState<CommentSection>
     with WidgetsBindingObserver {
-  final _commentController = TextEditingController();
   final _localScrollController = ScrollController();
-  bool _isSubmitting = false;
   bool _showNewCommentBanner = false;
   int _lastKnownCount = 0;
 
@@ -47,7 +50,6 @@ class _CommentSectionState extends ConsumerState<CommentSection>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _commentController.dispose();
     _localScrollController.dispose();
     super.dispose();
   }
@@ -81,42 +83,6 @@ class _CommentSectionState extends ConsumerState<CommentSection>
     setState(() => _showNewCommentBanner = false);
   }
 
-  Future<void> _submitComment() async {
-    final text = _commentController.text.trim();
-    if (text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Komentar tidak boleh kosong.')),
-      );
-      return;
-    }
-    if (text.length > 500) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Komentar maksimal 500 karakter.')),
-      );
-      return;
-    }
-
-    setState(() => _isSubmitting = true);
-    try {
-      await ref
-          .read(commentProvider(widget.ticketId).notifier)
-          .addComment(text);
-      _commentController.clear();
-      if (mounted) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
-      }
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Gagal mengirim komentar.')),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final commentsAsync = ref.watch(commentProvider(widget.ticketId));
@@ -137,28 +103,34 @@ class _CommentSectionState extends ConsumerState<CommentSection>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        // Header: Thread Penanganan  [N Komentar]
+        Wrap(
+          spacing: 10,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
-              'Diskusi & Komentar',
+              'Thread Penanganan',
               style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: AppColors.onSurface,
               ),
             ),
-            const SizedBox(width: AppSpacing.sm),
             commentsAsync.maybeWhen(
               data: (comments) => Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: 2,
+                  horizontal: 10,
+                  vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceContainerHigh,
+                  color: AppColors.brandIndigoSoft,
                   borderRadius: BorderRadius.circular(AppRadius.full),
                 ),
                 child: Text(
-                  '${comments.length}',
+                  '${comments.length} Komentar',
                   style: theme.textTheme.labelSmall?.copyWith(
+                    color: AppColors.primary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -197,13 +169,18 @@ class _CommentSectionState extends ConsumerState<CommentSection>
           ),
           data: (comments) {
             if (comments.isEmpty) {
-              return const Padding(
-                padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                child: Center(
-                  child: Text(
-                    'Belum ada komentar. Jadilah yang pertama berkomentar.',
-                    style: TextStyle(color: AppColors.onSurfaceVariant),
-                  ),
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppColors.hairline),
+                ),
+                child: const Text(
+                  'Belum ada tanggapan. Jadilah yang pertama berkomentar.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.inkMuted),
                 ),
               );
             }
@@ -212,21 +189,106 @@ class _CommentSectionState extends ConsumerState<CommentSection>
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: comments.length,
-              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (_, index) => _CommentItem(comment: comments[index]),
             );
           },
         ),
-        const SizedBox(height: AppSpacing.base),
 
-        // Comment Input or Locked Banner (FR-3.6.7)
-        if (widget.isTicketClosed)
-          Container(
+        if (widget.showInlineInput) ...[
+          const SizedBox(height: AppSpacing.base),
+          StickyCommentBar(
+            ticketId: widget.ticketId,
+            isTicketClosed: widget.isTicketClosed,
+            isEmbedded: true,
+            onCommentSent: _scrollToBottom,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Sticky bottom comment composer matching Reference Screenshots 5 & 7.
+class StickyCommentBar extends ConsumerStatefulWidget {
+  const StickyCommentBar({
+    super.key,
+    required this.ticketId,
+    required this.isTicketClosed,
+    this.isEmbedded = false,
+    this.onCommentSent,
+  });
+
+  final int ticketId;
+  final bool isTicketClosed;
+  final bool isEmbedded;
+  final VoidCallback? onCommentSent;
+
+  @override
+  ConsumerState<StickyCommentBar> createState() => _StickyCommentBarState();
+}
+
+class _StickyCommentBarState extends ConsumerState<StickyCommentBar> {
+  final _controller = TextEditingController();
+  bool _isSubmitting = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submitComment() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Komentar tidak boleh kosong.')),
+      );
+      return;
+    }
+    if (text.length > 500) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Komentar maksimal 500 karakter.')),
+      );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      await ref
+          .read(commentProvider(widget.ticketId).notifier)
+          .addComment(text);
+      _controller.clear();
+      if (mounted) {
+        setState(() {});
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          widget.onCommentSent?.call();
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal mengirim komentar.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hasText = _controller.text.trim().isNotEmpty;
+
+    final inner = widget.isTicketClosed
+        ? Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: AppColors.surfaceContainer,
-              borderRadius: BorderRadius.circular(AppRadius.small),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(color: AppColors.outlineVariant),
             ),
             child: Row(
@@ -248,63 +310,102 @@ class _CommentSectionState extends ConsumerState<CommentSection>
               ],
             ),
           )
-        else
-          Column(
+        : Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _commentController,
-                      maxLength: 500,
-                      maxLines: 3,
-                      minLines: 1,
-                      decoration: const InputDecoration(
-                        hintText: 'Tulis komentar (maks. 500 karakter)...',
-                        counterText: '',
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF4F6FA),
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: TextField(
+                    controller: _controller,
+                    maxLength: 500,
+                    maxLines: 3,
+                    minLines: 1,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      hintText: 'Tulis tanggapan atau pembaruan...',
+                      hintStyle: TextStyle(
+                        color: Color(0xFF94A3B8),
+                        fontSize: 14,
+                      ),
+                      counterText: '',
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 14,
                       ),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minWidth: 48,
-                      minHeight: 48,
-                    ),
-                    child: FilledButton.icon(
-                      onPressed: _isSubmitting ? null : _submitComment,
-                      icon: _isSubmitting
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Tooltip(
+                message: 'Kirim komentar',
+                child: Material(
+                  color: hasText ? AppColors.primary : const Color(0xFFC5D0DC),
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: _isSubmitting ? null : _submitComment,
+                    customBorder: const CircleBorder(),
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(
+                        child: _isSubmitting
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.onPrimary,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.send_rounded,
+                                size: 20,
                                 color: AppColors.onPrimary,
                               ),
-                            )
-                          : const Icon(Icons.send_rounded, size: 18),
-                      label: const Text('Kirim'),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _commentController,
-                builder: (_, value, _) => Text(
-                  '${value.text.length}/500',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: value.text.length > 500
-                        ? AppColors.error
-                        : AppColors.onSurfaceVariant,
                   ),
                 ),
               ),
             ],
+          );
+
+    if (widget.isEmbedded) return inner;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.onSurface.withValues(alpha: 0.08),
+            blurRadius: 18,
+            offset: const Offset(0, -4),
           ),
-      ],
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            12,
+            16,
+            12 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: inner,
+        ),
+      ),
     );
   }
 }
@@ -314,6 +415,12 @@ class _CommentItem extends StatelessWidget {
 
   final Comment comment;
 
+  String _formatTime(DateTime dt) {
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    return '$hh:$mm WIB';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -321,19 +428,19 @@ class _CommentItem extends StatelessWidget {
         comment.authorRole == Role.agen || comment.authorRole == Role.admin;
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.medium),
-        border: Border.all(color: AppColors.outlineVariant),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              InitialsAvatar(name: comment.authorName, radius: 14),
-              const SizedBox(width: AppSpacing.sm),
+              InitialsAvatar(name: comment.authorName, radius: 16),
+              const SizedBox(width: 10),
               Expanded(
                 child: Row(
                   children: [
@@ -343,47 +450,51 @@ class _CommentItem extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.onSurface,
                         ),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isAgentOrAdmin
-                            ? AppColors.secondaryContainer
-                            : AppColors.surfaceContainer,
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                      ),
-                      child: Text(
-                        comment.authorRole.label,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: isAgentOrAdmin
-                              ? AppColors.onSecondaryContainer
-                              : AppColors.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
+                    if (isAgentOrAdmin) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.secondaryContainer,
+                          borderRadius: BorderRadius.circular(AppRadius.full),
+                        ),
+                        child: Text(
+                          comment.authorRole.label,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: AppColors.onSecondaryContainer,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 10,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
               Text(
-                DateFormatter.relativeTime(comment.createdAt),
+                _formatTime(comment.createdAt),
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.onSurfaceVariant,
+                  color: const Color(0xFF94A3B8),
+                  fontSize: 11.5,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 10),
           Text(
             comment.content,
-            style: theme.textTheme.bodyMedium,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: AppColors.onSurface,
+              height: 1.45,
+            ),
           ),
         ],
       ),

@@ -51,6 +51,18 @@ class FeedFilterNotifier extends Notifier<FeedQuery> {
     state = state.copyWith(sortMode: mode);
   }
 
+  void applyFilters({
+    required Set<TicketStatus> statuses,
+    required Set<int> categoryIds,
+    required FeedSortMode sortMode,
+  }) {
+    state = state.copyWith(
+      statuses: statuses,
+      categoryIds: categoryIds,
+      sortMode: sortMode,
+    );
+  }
+
   void resetFilters() {
     _searchDebounce?.cancel();
     final role = ref.read(sessionProvider).role;

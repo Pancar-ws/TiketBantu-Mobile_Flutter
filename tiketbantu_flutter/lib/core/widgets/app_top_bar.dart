@@ -198,18 +198,24 @@ class UserGreetingHeader extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(AppRadius.medium),
-                ),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.confirmation_number_outlined,
-                  color: AppColors.onPrimary,
-                  size: 22,
+              Image.asset(
+                'assets/images/tiketbantu_mascot.png',
+                width: 44,
+                height: 44,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(AppRadius.medium),
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.confirmation_number_outlined,
+                    color: AppColors.onPrimary,
+                    size: 22,
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.md),

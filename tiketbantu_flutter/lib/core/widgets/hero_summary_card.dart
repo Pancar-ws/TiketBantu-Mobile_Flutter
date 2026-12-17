@@ -27,8 +27,25 @@ class HeroSummaryCard extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        color: AppColors.heroSurface,
-        border: Border.all(color: AppColors.heroBorder),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFFEEF1FE),
+            Color(0xFFEAF5FC),
+          ],
+        ),
+        border: Border.all(
+          color: const Color(0xFFDCE3F6),
+          width: 1.1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Material(
         color: Colors.transparent,
@@ -169,9 +186,10 @@ class _StatColumn extends StatelessWidget {
           Text(
             label,
             textAlign: TextAlign.center,
-            maxLines: 2,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelSmall?.copyWith(
+              fontSize: 10.5,
               color: AppColors.inkMuted,
             ),
           ),

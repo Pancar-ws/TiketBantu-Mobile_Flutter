@@ -116,9 +116,9 @@ class AppBottomNavBar extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
+          AppSpacing.md,
           AppSpacing.xs,
-          AppSpacing.lg,
+          AppSpacing.md,
           AppSpacing.md,
         ),
         child: DecoratedBox(
@@ -136,7 +136,7 @@ class AppBottomNavBar extends StatelessWidget {
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm,
+              horizontal: 4,
               vertical: 6,
             ),
             child: Row(
@@ -192,7 +192,7 @@ class _BottomNavItemTile extends StatelessWidget {
       selected: selected,
       label: item.label,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 52, minHeight: 48),
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         child: Material(
           color: Colors.transparent,
           borderRadius: BorderRadius.circular(AppRadius.large),
@@ -202,7 +202,7 @@ class _BottomNavItemTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.large),
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: 4,
+                horizontal: 2,
                 vertical: 6,
               ),
               child: Column(
@@ -219,7 +219,7 @@ class _BottomNavItemTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          fontSize: 10.5,
+                          fontSize: 10,
                           fontWeight:
                               selected ? FontWeight.w700 : FontWeight.w500,
                           color: tint,

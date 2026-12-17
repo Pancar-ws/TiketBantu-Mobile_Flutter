@@ -82,43 +82,9 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   }
 
   void _openFilterSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadius.extraLarge),
-        ),
-      ),
-      builder: (sheetContext) => DraggableScrollableSheet(
-        initialChildSize: 0.68,
-        minChildSize: 0.45,
-        maxChildSize: 0.9,
-        expand: false,
-        builder: (_, _) => SafeArea(
-          top: false,
-          child: Column(
-            children: [
-              const SizedBox(height: AppSpacing.sm),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.outline,
-                  borderRadius: BorderRadius.circular(AppRadius.full),
-                ),
-              ),
-              Expanded(
-                child: FilterPanel(
-                  onResetSearch: () => _searchController.clear(),
-                  showCloseButton: true,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    showFilterBottomSheet(
+      context,
+      onResetSearch: _clearSearch,
     );
   }
 

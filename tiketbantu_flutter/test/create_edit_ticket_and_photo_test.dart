@@ -353,7 +353,9 @@ void main() {
 
       expect(find.byType(TicketDetailScreen), findsOneWidget);
       expect(find.text('Stop Kontak Ruang D.102 Lepas'), findsOneWidget);
-      expect(find.byTooltip('Edit Aduan'), findsOneWidget);
+      await tester.tap(find.byTooltip('Opsi aduan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Aduan'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       PaintingBinding.instance.imageCache.clear();

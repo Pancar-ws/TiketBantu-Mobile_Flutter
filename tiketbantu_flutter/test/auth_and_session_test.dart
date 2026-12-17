@@ -228,10 +228,10 @@ void main() {
 
       // Guard redirects fresh unauthenticated user to /login
       expect(find.byType(LoginScreen), findsOneWidget);
-      expect(find.text('Masuk Akun'), findsOneWidget);
+      expect(find.text('TiketBantu Mobile'), findsOneWidget);
 
       // Submit empty form -> inline validation errors appear
-      await tester.tap(find.text('Masuk'));
+      await tester.tap(find.text('Masuk ke Akun'));
       await tester.pumpAndSettle();
       expect(find.text('Email wajib diisi.'), findsOneWidget);
       expect(find.text('Kata sandi wajib diisi.'), findsOneWidget);
@@ -260,8 +260,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Submit login -> redirects to Feed
-      await tester.ensureVisible(find.text('Masuk'));
-      await tester.tap(find.text('Masuk'));
+      await tester.ensureVisible(find.text('Masuk ke Akun'));
+      await tester.tap(find.text('Masuk ke Akun'));
       await tester.pumpAndSettle();
 
       expect(find.text('Feed Aduan Terkini'), findsOneWidget);
